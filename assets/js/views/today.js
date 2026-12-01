@@ -142,12 +142,15 @@ export function renderToday(ctx) {
       const done = st.sessions.some((s) => dayKey(s.startedAt) === dayKey(ts));
       const isToday = dayKey(ts) === dayKey(now);
       const name = d.plan === 'full' ? 'Full' : d.plan ? getPlanFrom(st, d.plan)?.name ?? 'Plan' : 'Rest';
+      // Each day opens the calendar on that date (spec 17).
       return h(
         'li',
         { class: `week__day${isToday ? ' is-today' : ''}${done ? ' is-done' : ''}${d.plan ? '' : ' is-rest'}` },
-        h('span', { class: 'week__label' }, d.label),
-        h('span', { class: 'week__mark', 'aria-label': done ? 'done' : '' }, done ? '✓' : ''),
-        h('span', { class: 'week__plan' }, name),
+        h('button', { class: 'week__btn', type: 'button', 'aria-label': `${d.label}: ${done ? 'done' : name}. Open in calendar`, onClick: () => ctx.go(`calendar/${dayKey(ts)}`) },
+          h('span', { class: 'week__label' }, d.label),
+          h('span', { class: 'week__mark' }, done ? '✓' : ''),
+          h('span', { class: 'week__plan' }, name),
+        ),
       );
     }),
   );
@@ -196,7 +199,14 @@ export function renderToday(ctx) {
         h('button', { class: 'btn btn--primary btn--block', type: 'button', onClick: () => ctx.go('workout') }, 'Resume workout'),
       ),
     chip && h('div', { class: 'row row--wrap' }, chip),
-    h('section', { class: 'card' }, h('div', { class: 'card__head' }, h('h2', { class: 'card__title' }, 'This week'), h('span', { class: 'muted mono' }, `${plan.weekDone}/${plan.weekTarget} workouts${plan.extra ? ` · +${plan.extra} extra` : ''}`)), strip),
+    h('section', { class: 'card' },
+      h('div', { class: 'card__head' },
+        h('h2', { class: 'card__title' }, 'This week'),
+        h('span', { class: 'muted mono' }, `${plan.weekDone}/${plan.weekTarget} workouts${plan.extra ? ` · +${plan.extra} extra` : ''}`),
+      ),
+      strip,
+      h('button', { class: 'linkish small', type: 'button', onClick: () => ctx.go('calendar') }, 'Calendar ›'),
+    ),
 
     !a &&
       h(

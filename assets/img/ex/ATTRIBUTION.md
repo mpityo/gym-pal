@@ -72,5 +72,7 @@ They are reference photos of a person doing the movement. Your gym's machine may
 | `bike` | `Bicycling_Stationary` |
 | `elliptical` | `Elliptical_Trainer` |
 | `stairmaster` | `Stairmaster` |
+| `hip-thrust` | `Barbell_Hip_Thrust` |
+| `back-extension` | `Hyperextensions_Back_Extensions` |
 
 No image: `lateral-raise-machine` (free-exercise-db has no lateral raise machine).

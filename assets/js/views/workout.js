@@ -3,7 +3,7 @@ import * as store from '../store.js';
 import * as hr from '../hr.js';
 import { exerciseOr } from '../data/exercises.js';
 import {
-  suggest, sessionSummary, newRecords, comparison, hrSummary, maxHr, fmtW, fmtLb, fmtDuration, fmtMinutes,
+  suggest, sessionSummary, newRecords, comparison, hrSummary, maxHr, fmtW, fmtLb, fmtDuration, fmtMinutes, cardioText, cardioFields,
   lastPerformance, compareSet, setRecords, work, warmupSets, needsWarmup, plateText, PLATES,
 } from '../metrics.js';
 import { crowdChips, targetText, openSwap, openHowTo, openExercisePicker, pickGym, gymName, exerciseThumb } from './common.js';
@@ -130,7 +130,7 @@ function closedEntry(entry, i) {
 let rerenderSoon = () => {};
 
 function summarizeSets(entry, ex) {
-  if (ex.track === 'cardio') return entry.sets.map((s) => (s.miles ? `${s.miles} mi ${fmtMinutes(s.minutes)}` : `${fmtMinutes(s.minutes)}`)).join(', ');
+  if (ex.track === 'cardio') return entry.sets.map((s) => cardioText(s)).join(', ');
   if (ex.track === 'time') return entry.sets.map((s) => `${s.secs}s`).join(' · ');
   if (ex.track === 'bodyweight' || ex.load === 'none') return entry.sets.map((s) => `${s.reps}`).join(' · ');
   return entry.sets.map((s) => `${s.warmup ? 'w' : ''}${fmtW(s.w)}×${s.reps}`).join(' · ');
@@ -240,7 +240,7 @@ function openEntry(ctx, a, entry, i, st) {
       )
     : null;
 
-  const form = inputForm(ctx, a, entry, i, ex, sug, d, lastSet);
+  const form = inputForm(ctx, a, entry, i, ex, sug, d, lastSet, prev);
   const warm = warmupRow(ctx, a, entry, i, ex, sug, st);
   const strip = prev && ex.track !== 'cardio' ? lastTimeStrip(prev, work(entry.sets).length, ex, (set) => {
     if (ex.track === 'time') d.secs = set.secs;
@@ -320,7 +320,7 @@ function vsLast(set, prevSet, ex) {
   return c && h('span', { class: `vs vs--${c.dir > 0 ? 'up' : c.dir < 0 ? 'down' : 'same'}` }, c.text);
 }
 
-function inputForm(ctx, a, entry, i, ex, sug, d, lastSet) {
+function inputForm(ctx, a, entry, i, ex, sug, d, lastSet, prev) {
   const n = work(entry.sets).length + 1;
   const log = (set) => {
     const before = [...entry.sets];
@@ -344,6 +344,9 @@ function inputForm(ctx, a, entry, i, ex, sug, d, lastSet) {
   if (ex.track === 'cardio') {
     d.minutes ??= entry.target.minutes ? fmtMinutes(entry.target.minutes) : '';
     d.miles ??= entry.target.miles ?? '';
+    // Level and incline start where you left them; floors and steps start blank.
+    const before = lastSet ?? prev?.sets?.[prev.sets.length - 1];
+    for (const k of cardioFields(ex)) if (k !== 'miles') d[k] ??= k === 'level' || k === 'incline' ? before?.[k] ?? '' : '';
     const fields = setFields(ex, d);
     return h(
       'div',

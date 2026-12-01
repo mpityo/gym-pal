@@ -57,5 +57,7 @@
   "mile-run": "Running_Treadmill",
   "bike": "Bicycling_Stationary",
   "elliptical": "Elliptical_Trainer",
-  "stairmaster": "Stairmaster"
+  "stairmaster": "Stairmaster",
+  "hip-thrust": "Barbell_Hip_Thrust",
+  "back-extension": "Hyperextensions_Back_Extensions"
 }

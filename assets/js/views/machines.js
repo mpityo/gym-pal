@@ -3,7 +3,7 @@ import * as photos from '../photos.js';
 import * as store from '../store.js';
 import * as ai from '../ai.js';
 import { allExercises, MUSCLES, exercise } from '../data/exercises.js';
-import { exerciseHistory, exerciseRecords, fmtW, fmtLb, e1rm, fmtMinutes, fmtPace } from '../metrics.js';
+import { exerciseHistory, exerciseRecords, fmtW, fmtLb, e1rm, cardioText } from '../metrics.js';
 import { muscleChips, usageMap, empty, gymChip, gymName, missingToggle, exerciseThumb, exerciseFigure, myPhotoBlock, photoGym } from './common.js';
 import { sparkline } from '../charts.js';
 import { openExerciseForm } from './custom.js';
@@ -270,7 +270,7 @@ export function renderMachine(ctx) {
 }
 
 function setText(s, ex) {
-  if (ex.track === 'cardio') return [s.miles ? `${s.miles} mi` : null, s.minutes ? fmtMinutes(s.minutes) : null, s.miles && s.minutes ? `${fmtPace(s.minutes / s.miles)}/mi` : null].filter(Boolean).join(' ');
+  if (ex.track === 'cardio') return cardioText(s);
   if (ex.track === 'time') return `${s.secs}s`;
   if (ex.track === 'bodyweight' || ex.load === 'none') return `${s.reps}`;
   return `${fmtW(s.w)}×${s.reps}`;

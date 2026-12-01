@@ -115,3 +115,65 @@ export function musclesFromText(text) {
   }
   return { primary: found.slice(0, 1), secondary: found.slice(1) };
 }
+
+// ── Calendar (spec 17) ───────────────────────────────────────────────────
+
+const pad2 = (n) => String(n).padStart(2, '0');
+const keyOf = (d) => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+
+/**
+ * What the week says to do on a date: { planId, name, tint } or null for a
+ * rest day. The same source Today uses (weekSchedule, or the 3-day
+ * Mon/Wed/Fri full-body rotation), so the two always agree.
+ */
+export function plannedFor(state, ts) {
+  const day = new Date(ts).getDay();
+  if (state?.prefs?.mode === '3day' && !state?.schedule) {
+    return [1, 3, 5].includes(day) ? { planId: null, name: 'Full body', tint: 'teal' } : null;
+  }
+  const entry = weekSchedule(state).find((d) => d.day === day);
+  const plan = entry?.plan ? getPlanFrom(state, entry.plan) : null;
+  return plan ? { planId: plan.id, name: plan.name, tint: plan.tint ?? 'blue' } : null;
+}
+
+/**
+ * A month as Monday-first weeks of 7 days, padded with the days of the
+ * months either side:
+ *   { key: 'YYYY-MM-DD', ts, date, inMonth, isToday, isPast,
+ *     sessions: [{ id, name, planId, tint }], planned }
+ * `planned` is set for today and later only: past days show what you did.
+ * month is 0–11.
+ */
+export function monthCalendar(state, year, month, now = Date.now()) {
+  const todayKey = keyOf(new Date(now));
+  const byDay = new Map();
+  for (const s of state?.sessions ?? []) {
+    const k = keyOf(new Date(s.startedAt));
+    if (!byDay.has(k)) byDay.set(k, []);
+    byDay.get(k).push({ id: s.id, name: s.name, planId: s.planId ?? null, tint: getPlanFrom(state, s.planId)?.tint ?? null });
+  }
+  const first = new Date(year, month, 1);
+  const start = new Date(year, month, 1 - ((first.getDay() + 6) % 7));
+  const weeks = [];
+  const d = new Date(start);
+  do {
+    const week = [];
+    for (let i = 0; i < 7; i++) {
+      const key = keyOf(d);
+      const ts = d.getTime();
+      week.push({
+        key,
+        ts,
+        date: d.getDate(),
+        inMonth: d.getMonth() === month,
+        isToday: key === todayKey,
+        isPast: key < todayKey,
+        sessions: byDay.get(key) ?? [],
+        planned: key >= todayKey ? plannedFor(state, ts) : null,
+      });
+      d.setDate(d.getDate() + 1);
+    }
+    weeks.push(week);
+  } while (d.getMonth() === month);
+  return weeks;
+}

@@ -11,10 +11,12 @@ import { renderMachines, renderMachine } from './views/machines.js';
 import { renderStats } from './views/stats.js';
 import { renderHistory } from './views/history.js';
 import { renderSetup } from './views/setup.js';
+import { renderCalendar } from './views/calendar.js';
 import { openCoach } from './views/coach.js';
 
 const ROUTES = [
   { id: 'today', label: 'Today', icon: 'M4 12h16M12 4v16', render: renderToday },
+  { id: 'calendar', label: 'Calendar', render: renderCalendar, hidden: true, parent: 'today' },
   { id: 'workout', label: 'Workout', icon: '', render: renderWorkout, hidden: true },
   { id: 'machines', label: 'Machines', icon: '', render: renderMachines },
   { id: 'machine', label: 'Machine', render: renderMachine, hidden: true, parent: 'machines' },
