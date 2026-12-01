@@ -473,3 +473,13 @@ button.crowd__cell { cursor: pointer; }
 .plan-peek { border-left: 4px solid var(--tint); padding-left: 0.7rem; }
 .plan-peek__list { margin: 0; padding-left: 1.2rem; display: grid; gap: 0.25rem; }
 .stepper--wide { grid-column: 1 / -1; }
+
+/* ── Programs and moves (spec 18) ─────────────────────────────────────── */
+.cal__day { position: relative; }
+.cal__pill.is-early { opacity: 0.55; border-style: dashed; }
+.cal__moved { position: absolute; top: 2px; right: 3px; font-size: 0.6rem; color: var(--ink-3); }
+.week__day.is-early .week__mark { border-color: var(--good); color: var(--good); }
+.week__day.is-moved .week__plan { font-style: italic; }
+.note-ok { color: var(--good); font-weight: 600; margin: 0; }
+.program-now .plan-title { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; }
+.program-now details summary { cursor: pointer; font-weight: 600; color: var(--brand); }

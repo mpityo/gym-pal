@@ -5,6 +5,7 @@ import { allExercises, MUSCLES, exerciseOr } from '../data/exercises.js';
 import { suggest, exerciseRecords, muscleSets, weekStart, addDays, sessionSummary, dayKey, crowdGrid, quietTimes, busyTimes, fmtDayHour, trendFacts } from '../metrics.js';
 import { targetText } from './common.js';
 import { todayPlan } from './today.js';
+import { activeProgram, programSummary } from '../routines.js';
 
 /** Conversation survives closing the sheet, cleared when a workout ends. */
 let history = [];
@@ -27,7 +28,7 @@ function context(extra = {}) {
     bodyweightTrend: trendFacts(st.bodyweightLog),
     gym: g ? { name: g.name, chain: g.chain || undefined, missingHere: store.missingAt(gid) } : null,
     gymBusyTimes: busyTimesFor(st.sessions, gid),
-    plan: st.prefs.mode === '3day' ? '3-day full body' : '4-day upper/lower (Mon Upper A, Tue Lower A, Thu Upper B, Fri Lower B)',
+    plan: `${activeProgram(st).name}: ${programSummary(st)}`,
     askingAbout: about ? { id: about.id, name: about.name, setup: about.setup, cues: about.cues, alternatives: about.alts.map((x) => exerciseOr(x).name), myNotes: store.machineNote(about.id), records: exerciseRecords(st.sessions, about.id, bw) } : undefined,
     workoutInProgress: a
       ? {

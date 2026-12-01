@@ -1,14 +1,15 @@
 /**
- * Calendar (spec 17): a month at a glance. Past days show the workouts you
- * logged; today and later show what the weekly schedule has planned. It reads
- * the same schedule as Today, so changing a weekday here changes Today too.
+ * Calendar (spec 17, 18): a month at a glance. Past days show the workouts
+ * you logged; today and later show what your program has planned, with this
+ * week's moves and workouts already done on another day. It reads the same
+ * weekView as Today, so the two always agree.
  *
  * Route: #/calendar or #/calendar/YYYY-MM-DD (that day selected).
  */
-import { h, fmtDate, fmtRel } from '../util.js';
+import { h, fmtDate, fmtRel, toast } from '../util.js';
 import * as store from '../store.js';
 import { exerciseOr } from '../data/exercises.js';
-import { monthCalendar, plannedFor, weekSchedule, getPlanFrom } from '../routines.js';
+import { monthCalendar, weekSchedule, getPlanFrom, rotationOf, moveTargets } from '../routines.js';
 import { dayKey, sessionSummary, fmtLb, fmtDuration, estimateMinutes } from '../metrics.js';
 import { targetText } from './common.js';
 import { openSession } from './history.js';
@@ -48,6 +49,8 @@ export function renderCalendar(ctx) {
     DAY_HEADS.map((d) => h('span', { class: 'cal__head', role: 'columnheader' }, d)),
     weeks.flat().map((d) => {
       const done = d.sessions.length > 0;
+      // Planned, but already done on another day this week (spec 18).
+      const early = !done && !!d.planned?.doneOn;
       const label = done ? d.sessions.map((s) => s.name).join(', ') : d.planned?.name ?? '';
       const tint = done ? d.sessions[0].tint ?? 'teal' : d.planned?.tint;
       return h(
@@ -55,13 +58,14 @@ export function renderCalendar(ctx) {
         {
           type: 'button',
           role: 'gridcell',
-          class: `cal__day${d.inMonth ? '' : ' is-out'}${d.isToday ? ' is-today' : ''}${d.key === selKey ? ' is-selected' : ''}${done ? ' is-done' : ''}${d.isPast ? ' is-past' : ''}`,
-          'aria-label': `${fmtDate(d.ts, { weekday: 'long', month: 'long', day: 'numeric' })}${label ? `: ${done ? 'did' : 'planned'} ${label}` : ''}`,
+          class: `cal__day${d.inMonth ? '' : ' is-out'}${d.isToday ? ' is-today' : ''}${d.key === selKey ? ' is-selected' : ''}${done ? ' is-done' : ''}${d.isPast ? ' is-past' : ''}${d.moved ? ' is-moved' : ''}`,
+          'aria-label': `${fmtDate(d.ts, { weekday: 'long', month: 'long', day: 'numeric' })}${label ? `: ${done ? 'did' : early ? 'already did' : 'planned'} ${label}` : ''}${d.moved ? ', changed this week' : ''}`,
           'aria-selected': d.key === selKey ? 'true' : 'false',
           onClick: () => go(d.ts),
         },
         h('span', { class: 'cal__date' }, String(d.date)),
-        label && h('span', { class: `cal__pill${tint ? ` tint-${tint}` : ''}${done ? ' is-done' : ''}` }, done ? `✓ ${shortName(d.sessions[0].name)}${d.sessions.length > 1 ? ' +' : ''}` : shortName(label)),
+        label && h('span', { class: `cal__pill${tint ? ` tint-${tint}` : ''}${done ? ' is-done' : ''}${early ? ' is-early' : ''}` }, done ? `✓ ${shortName(d.sessions[0].name)}${d.sessions.length > 1 ? ' +' : ''}` : early ? `✓ ${shortName(label)}` : shortName(label)),
+        d.moved && h('span', { class: 'cal__moved', 'aria-hidden': 'true' }, '↔'),
       );
     }),
   );
@@ -80,7 +84,7 @@ export function renderCalendar(ctx) {
         h('button', { class: 'btn btn--ghost btn--small', type: 'button', 'aria-label': 'Next month', onClick: () => shiftMonth(1) }, '›'),
       ),
       grid,
-      h('p', { class: 'muted small' }, '✓ = done. Upcoming days follow your weekly schedule, the same one Today uses.'),
+      h('p', { class: 'muted small' }, `✓ = done (a faded ✓ means done on another day that week). ↔ = moved for that week only. Upcoming days follow ${store.currentProgram().name}, the same as Today.`),
     ),
     dayCard(st, ctx, selTs, weeks.flat().find((d) => d.key === selKey), now),
   );
@@ -96,10 +100,10 @@ function dayCard(st, ctx, ts, day, now) {
   const isToday = dayKey(ts) === dayKey(now);
   const isPast = dayKey(ts) < dayKey(now);
   const sessions = (day?.sessions ?? []).map((s) => store.getSession(s.id)).filter(Boolean);
-  // Days outside the shown month still get a card (they are in the grid).
-  const planned = isPast ? null : day?.planned ?? plannedFor(st, ts);
+  const planned = isPast ? null : day?.planned ?? null;
   const weekday = new Date(ts).getDay();
   const bw = store.bw();
+  const doneElsewhere = planned?.doneOn && !sessions.some((s) => s.planId === planned.planId);
 
   return h(
     'section',
@@ -125,17 +129,35 @@ function dayCard(st, ctx, ts, day, now) {
 
     isPast && !sessions.length && h('p', { class: 'muted' }, 'Nothing logged this day.'),
 
-    !isPast && planBlock(st, ctx, planned, isToday, sessions.length > 0),
+    doneElsewhere && h('p', { class: 'note-ok' }, `✓ ${planned.name} is already done this week — you did it ${dayName(planned.doneOn, now)}.`),
+
+    !isPast && !doneElsewhere && planBlock(st, ctx, planned, isToday, sessions.length > 0),
+
+    !isPast && planned?.planId && !doneElsewhere && moveRow(st, ctx, ts, planned, now),
+
+    !isPast && day?.moved && h('p', { class: 'muted small' }, planned ? 'Moved here for this week only.' : 'This day\'s workout was moved to another day, this week only.'),
+    !isPast && store.weekHasMoves(ts) && h('button', {
+      class: 'btn btn--ghost btn--small',
+      type: 'button',
+      onClick: () => { store.resetWeekMoves(ts); toast('This week is back to normal'); ctx.rerender(); },
+    }, 'Undo this week\'s moves'),
 
     !isPast && scheduleRow(st, ctx, weekday),
   );
 }
 
+/** "Wednesday", or "today" / "yesterday" when that reads better. */
+function dayName(key, now) {
+  if (key === dayKey(now)) return 'today';
+  if (key === dayKey(now - 86400000)) return 'yesterday';
+  return `on ${new Date(`${key}T12:00:00`).toLocaleDateString(undefined, { weekday: 'long' })}`;
+}
+
 function planBlock(st, ctx, planned, isToday, doneToday) {
   if (!planned) return h('p', { class: 'muted' }, 'Rest day.');
   if (!planned.planId) {
-    // 3-day rotation: which of Full A / Full B depends on the last one done.
-    return h('p', { class: 'muted' }, 'Full body — alternates Full A and Full B. Today shows which one is next.');
+    // A rotation: which workout is next depends on the last one done.
+    return h('p', { class: 'muted' }, `${planned.name} — the workouts alternate. Today shows which one is next.`);
   }
   const plan = getPlanFrom(st, planned.planId);
   if (!plan) return null;
@@ -155,25 +177,48 @@ function planBlock(st, ctx, planned, isToday, doneToday) {
   );
 }
 
-/** "Every Tuesday: [Lower A ▾]" — edits the weekly schedule, so Today follows. */
+/** "Move this week to: [Wed ▾]" — that week only; onto a planned day, the two swap. */
+function moveRow(st, ctx, ts, planned, now) {
+  const targets = moveTargets(st, ts, now);
+  if (!targets.length) return null;
+  const nameOf = (id) => getPlanFrom(st, id)?.name ?? 'workout';
+  return h('label', { class: 'field' },
+    h('span', {}, `Move ${planned.name}, this week only`),
+    h('select', {
+      class: 'input',
+      onChange: (e) => {
+        const to = targets.find((t) => t.key === e.target.value);
+        if (!to) return;
+        store.moveWorkout(dayKey(ts), to.key);
+        toast(to.plan ? `${planned.name} and ${nameOf(to.plan)} swapped this week` : `${planned.name} moved to ${DAY_NAMES[new Date(to.ts).getDay()]}`);
+        ctx.go(`calendar/${to.key}`);
+      },
+    },
+      h('option', { value: '', selected: true, disabled: true }, 'Pick a day…'),
+      targets.map((t) => h('option', { value: t.key }, `${DAY_NAMES[new Date(t.ts).getDay()]}${t.key === dayKey(now) ? ' (today)' : ''}${t.plan ? ` — swap with ${nameOf(t.plan)}` : ''}`)),
+    ),
+  );
+}
+
+/** "Every Tuesday: [Lower A ▾]" — edits your program's week, so Today follows. */
 function scheduleRow(st, ctx, weekday) {
-  const threeDay = st.prefs.mode === '3day' && !st.schedule;
+  const rot = rotationOf(st);
   const current = Object.fromEntries(weekSchedule(st).map((d) => [d.day, d.plan]));
-  const selected = threeDay ? null : current[weekday] ?? null;
+  const selected = rot ? null : current[weekday] ?? null;
+  const program = store.currentProgram();
   return h('label', { class: 'field' },
     h('span', {}, `Every ${DAY_NAMES[weekday]}`),
     h('select', {
       class: 'input',
       onChange: (e) => {
-        // From the 3-day rotation, start an empty custom week (same as Setup → Plans).
-        store.setScheduleDay(weekday, e.target.value || null, threeDay ? {} : current);
+        store.setScheduleDay(weekday, e.target.value || null);
         ctx.rerender();
       },
     },
-      threeDay && h('option', { value: '', selected: true, disabled: true }, [1, 3, 5].includes(weekday) ? 'Full body (3-day rotation)' : 'Rest (3-day rotation)'),
-      h('option', { value: '', selected: !threeDay && !selected }, 'Rest'),
+      rot && h('option', { value: '', selected: true, disabled: true }, rot.days.includes(weekday) ? 'Alternating workouts' : 'Rest'),
+      h('option', { value: '', selected: !rot && !selected }, 'Rest'),
       store.allPlans().map((p) => h('option', { value: p.id, selected: p.id === selected }, p.name)),
     ),
-    h('span', { class: 'muted small' }, threeDay ? 'Picking a plan here switches to a custom weekly schedule (Setup → Plans).' : 'Changes every week from now on, here and on Today.'),
+    h('span', { class: 'muted small' }, rot ? `Picking a plan here turns ${program.name} into a program of your own with a fixed week.` : `Changes ${program.name} every week from now on, here and on Today.`),
   );
 }

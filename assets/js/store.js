@@ -11,7 +11,7 @@
  */
 import { PLAN_BY_ID } from './data/plans.js';
 import { exercise, registerCustom } from './data/exercises.js';
-import { getPlanFrom, allPlansFrom, cleanItem, isBuiltInPlan, defaultPlanItem } from './routines.js';
+import { getPlanFrom, allPlansFrom, cleanItem, isBuiltInPlan, defaultPlanItem, activeProgram, getProgramFrom, allProgramsFrom, isBuiltInProgram, weekView, mondayOf } from './routines.js';
 import * as G from './gyms.js';
 import { adjustRest as adjustRestPure, dayKey, upsertBodyweight, sessionBodyweight } from './metrics.js';
 
@@ -42,8 +42,14 @@ export const defaultState = () => ({
   customExercises: [],
   /** Spec 15: planId -> { id, name, tint, items } — edited built-ins and plans you made ('p-…') */
   customPlans: {},
-  /** Spec 15: null = the built-in week; else { 0..6: planId | null } keyed by Date.getDay() */
+  /** Spec 15 (legacy): null = the built-in week; else { 0..6: planId | null }. migrate() turns it into a program. */
   schedule: null,
+  /** Spec 18: the program you are on; null = derive from prefs.mode (old saves) */
+  programId: null,
+  /** Spec 18: programId -> { id, name, week, blurb? } — edited built-ins and programs you made ('g-…') */
+  customPrograms: {},
+  /** Spec 18: 'YYYY-MM-DD' -> planId | null — one date changed for that week only */
+  moves: {},
   /** planId -> { [itemIndex]: exerciseId } — permanent swaps */
   swaps: {},
   /** Samsung Health import, see samsung.js */
@@ -91,6 +97,15 @@ function load() {
  * workouts keep using it.
  */
 export function migrate(st) {
+  // Spec 18: a custom weekly schedule becomes a program of your own.
+  if (st.schedule && typeof st.schedule === 'object' && !st.programId) {
+    const id = 'g-mine';
+    st.customPrograms = { ...(st.customPrograms ?? {}), [id]: { id, name: 'My schedule', week: { ...st.schedule } } };
+    st.programId = id;
+    st.schedule = null;
+  }
+  st.customPrograms ??= {};
+  st.moves ??= {};
   if ((!st.bodyweightLog || !st.bodyweightLog.length) && Number(st.profile?.bodyweight) > 0) {
     const first = st.sessions?.length ? Math.min(...st.sessions.map((x) => x.startedAt).filter(Number.isFinite)) : Date.now();
     st.bodyweightLog = [{ date: dayKey(Number.isFinite(first) ? first : Date.now()), lb: Number(st.profile.bodyweight), source: 'manual' }];
@@ -946,22 +961,149 @@ export function deletePlan(planId) {
   update((s) => {
     if (s.customPlans) delete s.customPlans[planId];
     if (s.schedule) for (const d of Object.keys(s.schedule)) if (s.schedule[d] === planId) s.schedule[d] = null;
+    for (const p of Object.values(s.customPrograms ?? {})) for (const d of Object.keys(p.week ?? {})) if (p.week[d] === planId) p.week[d] = null;
+    for (const k of Object.keys(s.moves ?? {})) if (s.moves[k] === planId) delete s.moves[k];
   });
 }
 
-/** null = back to the built-in week. Otherwise { 0..6: planId | null }. */
-export function setSchedule(schedule) {
+// ── Programs and this week's moves (spec 18) ─────────────────────────────
+
+export function getProgram(id) {
+  return getProgramFrom(state, id);
+}
+
+export function allPrograms() {
+  return allProgramsFrom(state);
+}
+
+export function currentProgram() {
+  return activeProgram(state);
+}
+
+/** Switch program. prefs.mode follows along for anything still reading it. */
+export function setProgram(id) {
+  const p = getProgramFrom(state, id);
+  if (!p) return;
   update((s) => {
-    s.schedule = schedule ? { ...schedule } : null;
+    s.programId = id;
+    s.schedule = null;
+    s.prefs.mode = p.rotation ? '3day' : '4day';
   });
 }
 
-/** Sets one weekday (Date.getDay()) of a custom schedule, starting it from the current week if needed. */
-export function setScheduleDay(day, planId, startFrom) {
+/** A copy of a program's week as { 0..6: planId } — a rotation becomes A, B, A. */
+function fixedWeek(p) {
+  if (!p) return {};
+  if (p.rotation) return Object.fromEntries(p.rotation.days.map((d, i) => [d, p.rotation.plans[i % p.rotation.plans.length]]));
+  return { ...(p.week ?? {}) };
+}
+
+/**
+ * Change one weekday of the program you are on, from now on. A built-in
+ * program keeps your version (Reset brings the built-in back); a rotation
+ * program becomes a new program of your own with a fixed week.
+ */
+export function setScheduleDay(day, planId) {
+  const p = activeProgram(state);
   update((s) => {
-    s.schedule ??= { ...(startFrom ?? {}) };
-    s.schedule[day] = planId || null;
+    s.customPrograms ??= {};
+    if (!p || p.rotation || p.legacy) {
+      const id = `g-${uid()}`;
+      const week = p?.rotation ? {} : fixedWeek(p);
+      week[day] = planId || null;
+      s.customPrograms[id] = { id, name: p?.legacy ? 'My schedule' : 'My program', week };
+      s.programId = id;
+      s.schedule = null;
+      s.prefs.mode = '4day';
+      return;
+    }
+    const mine = s.customPrograms[p.id] ?? { id: p.id, name: p.name, week: fixedWeek(p) };
+    mine.week = { ...(mine.week ?? {}), [day]: planId || null };
+    s.customPrograms[p.id] = mine;
+    s.programId = p.id;
   });
+}
+
+/** Back to the built-in version of a built-in program. */
+export function resetProgram(id) {
+  if (!isBuiltInProgram(id)) return;
+  update((s) => {
+    if (s.customPrograms) delete s.customPrograms[id];
+  });
+}
+
+/** A new program, empty or copied from another (its week). Returns its id. */
+export function createProgram(name, copyFrom = null) {
+  const id = `g-${uid()}`;
+  const from = copyFrom ? getProgramFrom(state, copyFrom) : null;
+  update((s) => {
+    s.customPrograms ??= {};
+    s.customPrograms[id] = { id, name: String(name || 'My program').trim(), blurb: from ? `Started from ${from.name}` : '', week: fixedWeek(from) };
+  });
+  return id;
+}
+
+export function renameProgram(id, name) {
+  const n = String(name ?? '').trim();
+  if (!n) return;
+  update((s) => {
+    const base = getProgramFrom(s, id);
+    if (!base) return;
+    s.customPrograms ??= {};
+    s.customPrograms[id] = { ...(s.customPrograms[id] ?? { id, week: fixedWeek(base) }), name: n };
+  });
+}
+
+/** Deletes a program you made. If it was in use, you go back to the default. */
+export function deleteProgram(id) {
+  if (isBuiltInProgram(id)) return;
+  update((s) => {
+    if (s.customPrograms) delete s.customPrograms[id];
+    if (s.programId === id) {
+      s.programId = 'chest-arms-4';
+      s.prefs.mode = '4day';
+    }
+  });
+}
+
+/**
+ * Move the workout on one date to another date in the same week, for that
+ * week only. If the other date has a workout too, they swap. A day that
+ * ends up back on its usual plan drops its move.
+ */
+export function moveWorkout(fromKey, toKey) {
+  const toTs = new Date(`${toKey}T12:00:00`).getTime();
+  const fromTs = new Date(`${fromKey}T12:00:00`).getTime();
+  if (mondayOf(toTs) !== mondayOf(fromTs) || fromKey === toKey) return false;
+  const days = weekView(state, fromTs);
+  const from = days.find((d) => d.key === fromKey);
+  const to = days.find((d) => d.key === toKey);
+  if (!from?.plan || !to || to.rotation) return false;
+  const usual = Object.fromEntries(weekView({ ...state, moves: {} }, fromTs).map((d) => [d.key, d.plan]));
+  update((s) => {
+    s.moves ??= {};
+    for (const [key, plan] of [[toKey, from.plan], [fromKey, to.plan ?? null]]) {
+      if ((usual[key] ?? null) === plan) delete s.moves[key];
+      else s.moves[key] = plan;
+    }
+    // Keep it small: moves older than 8 weeks are history.
+    const cutoff = dayKey(Date.now() - 56 * 86400000);
+    for (const key of Object.keys(s.moves)) if (key < cutoff) delete s.moves[key];
+  });
+  return true;
+}
+
+/** Undo every move in the week containing ts. */
+export function resetWeekMoves(ts) {
+  const keys = weekView(state, ts).map((d) => d.key);
+  update((s) => {
+    for (const k of keys) if (s.moves) delete s.moves[k];
+  });
+}
+
+/** Any moves in the week containing ts? */
+export function weekHasMoves(ts) {
+  return weekView(state, ts).some((d) => d.moved);
 }
 
 // ── Bodyweight over time (spec 16) ───────────────────────────────────────

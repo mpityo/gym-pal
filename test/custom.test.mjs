@@ -76,11 +76,11 @@ test('a new plan, a copy, and deleting one also clears it from the schedule', ()
   const copy = store.createPlan('Copy', 'lower-a');
   assert.deepEqual(store.getPlan(copy).items.map((i) => i.ex), PLAN_BY_ID['lower-a'].items.map((i) => i.ex));
   assert.ok(store.allPlans().some((p) => p.id === copy && !p.builtIn));
-  store.setScheduleDay(6, copy, {});
-  assert.equal(store.getState().schedule[6], copy);
+  store.setScheduleDay(6, copy);
+  assert.equal(store.currentProgram().week[6], copy);
   store.deletePlan(copy);
   assert.equal(store.getPlan(copy), null);
-  assert.equal(store.getState().schedule[6], null);
+  assert.equal(store.currentProgram().week[6], null);
   store.deletePlan('upper-a');
   assert.ok(store.getPlan('upper-a'), 'built-ins cannot be deleted');
 });
@@ -136,7 +136,7 @@ test('plannedMuscleSets for the built-in 4-day week matches muscleSets of a week
 test('backups round-trip customExercises, customPlans and schedule; an old backup still loads', () => {
   store.addCustomExercise(kickback);
   store.createPlan('Mine');
-  store.setScheduleDay(1, 'upper-a', {});
+  store.setScheduleDay(1, 'lower-b');
   const v = store.validateBackup(store.exportJson());
   assert.equal(v.ok, true);
   store._resetForTests();
@@ -144,13 +144,20 @@ test('backups round-trip customExercises, customPlans and schedule; an old backu
   const st = store.getState();
   assert.equal(st.customExercises.length, 1);
   assert.equal(Object.keys(st.customPlans).length, 1);
-  assert.equal(st.schedule[1], 'upper-a');
+  assert.equal(st.programId, 'chest-arms-4');
+  assert.equal(st.customPrograms['chest-arms-4'].week[1], 'lower-b');
   assert.ok(exercise(st.customExercises[0].id), 'registered again after restore');
   // A backup from before this change.
   store.restoreBackup({ sessions: [], profile: {}, prefs: { mode: '4day' } });
   assert.deepEqual(store.getState().customExercises, []);
   assert.deepEqual(store.getState().customPlans, {});
   assert.equal(store.getState().schedule, null);
+  assert.equal(store.currentProgram().id, 'chest-arms-4');
+  // A backup with a spec-15 custom schedule becomes a program of your own.
+  store.restoreBackup({ sessions: [], profile: {}, prefs: { mode: '4day' }, schedule: { 1: 'upper-a', 3: 'lower-a' } });
+  assert.equal(store.getState().schedule, null);
+  assert.equal(store.currentProgram().name, 'My schedule');
+  assert.deepEqual(store.currentProgram().week, { 1: 'upper-a', 3: 'lower-a' });
 });
 
 test('musclesFromText maps Claude-style muscle text to ids', () => {
