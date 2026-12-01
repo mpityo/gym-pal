@@ -804,7 +804,20 @@ export const EXERCISES = [
     look: 'Elliptical trainer.',
     setup: ['Low impact option.'],
     cues: ['Steady pace.'],
-    alts: ['bike', 'treadmill-warmup'],
+    alts: ['bike', 'treadmill-warmup', 'stairmaster'],
+  }),
+  E({
+    id: 'stairmaster',
+    name: 'Stairmaster',
+    pattern: 'cardio',
+    track: 'cardio',
+    load: 'none',
+    muscles: { primary: [], secondary: [] },
+    look: 'Stair climber: a short revolving staircase with handrails (StairMaster, Matrix ClimbMill and the like). Not the older two-pedal stepper.',
+    setup: ['Start on a slow level (around 4–6) and pick a pace you can hold for the whole time.', 'Log the minutes from the display; leave miles blank.'],
+    cues: ['Stand tall and rest your hands lightly on the rails — leaning on them takes the work off your legs.', 'Whole foot on each step, push through the heel.', 'A good finisher on leg days: low impact, and it works glutes and quads without much pounding.'],
+    mistakes: ['Hunching over the console and hanging off the rails.', 'Only stepping onto your toes.'],
+    alts: ['elliptical', 'bike', 'treadmill-warmup'],
   }),
 ];
 

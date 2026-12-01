@@ -60,6 +60,7 @@ export const IMAGE_COUNT = {
   'smith-shoulder-press': 2,
   'smith-squat': 2,
   'split-squat': 2,
+  'stairmaster': 2,
   'straight-arm-pulldown': 2,
   'treadmill-warmup': 2,
   'tricep-ext-machine': 2,

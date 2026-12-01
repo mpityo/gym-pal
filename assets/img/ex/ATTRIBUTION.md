@@ -71,5 +71,6 @@ They are reference photos of a person doing the movement. Your gym's machine may
 | `mile-run` | `Running_Treadmill` |
 | `bike` | `Bicycling_Stationary` |
 | `elliptical` | `Elliptical_Trainer` |
+| `stairmaster` | `Stairmaster` |
 
 No image: `lateral-raise-machine` (free-exercise-db has no lateral raise machine).

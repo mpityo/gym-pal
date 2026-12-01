@@ -3,7 +3,7 @@
  * on first load and served from cache, refreshing in the background so the
  * next load picks up a new deploy. Requests to Anthropic are never cached.
  */
-const VERSION = 'gym-pal-v6';
+const VERSION = 'gym-pal-v7';
 const SHELL = [
   './',
   'index.html',
@@ -90,6 +90,8 @@ const IMAGES = [
   'assets/img/ex/dead-bug-1.jpg',
   'assets/img/ex/elliptical-0.jpg',
   'assets/img/ex/elliptical-1.jpg',
+  'assets/img/ex/stairmaster-0.jpg',
+  'assets/img/ex/stairmaster-1.jpg',
   'assets/img/ex/face-pull-0.jpg',
   'assets/img/ex/face-pull-1.jpg',
   'assets/img/ex/goblet-squat-0.jpg',
