@@ -4,7 +4,7 @@
  * (spec 12), so all three parse and validate the same way.
  */
 import { h, modal } from '../util.js';
-import { fmtW, fmtMinutes, fmtPace, parseClock, parseAmount } from '../metrics.js';
+import { fmtW, fmtMinutes, parseClock, parseAmount, cardioText, cardioFields, CARDIO_FIELDS } from '../metrics.js';
 
 export function stepper(label, value, step, onChange, { suffix, decimals, parse = Number, format = (n) => (Number.isInteger(n) ? String(n) : n.toFixed(1)), inputMode } = {}) {
   const input = h('input', {
@@ -35,9 +35,9 @@ export function stepper(label, value, step, onChange, { suffix, decimals, parse 
   );
 }
 
-/** "100 lb × 10", "45 s", "1.2 mi · 12:00 · 10:00/mi". */
+/** "100 lb × 10", "45 s", "1.2 mi · 12:00 · 10:00/mi", "20:00 · level 8 · 110 floors". */
 export function setLabel(s, ex) {
-  if (ex.track === 'cardio') return [s.miles ? `${s.miles} mi` : null, s.minutes ? fmtMinutes(s.minutes) : null, s.miles && s.minutes ? `${fmtPace(s.minutes / s.miles)}/mi` : null].filter(Boolean).join(' · ');
+  if (ex.track === 'cardio') return cardioText(s);
   if (ex.track === 'time') return `${s.secs} s`;
   if (ex.track === 'bodyweight' || ex.load === 'none') return `${s.reps} reps${s.w ? ` +${fmtW(s.w)} lb` : ''}`;
   const unit = ex.load === 'assist' ? ' assist' : ex.load === 'pair' ? ' ea' : '';
@@ -56,14 +56,23 @@ export function weightLabel(ex) {
 export function readSet(ex, d) {
   if (ex.track === 'cardio') {
     const minutes = parseClock(d.minutes);
-    if (!(minutes > 0)) return { error: 'Enter the time from the treadmill.' };
-    const milesText = String(d.miles ?? '').trim();
-    let miles = null;
-    if (milesText) {
-      miles = parseAmount(milesText);
-      if (miles === null) return { error: 'Enter the miles, or leave it blank.' };
+    if (!(minutes > 0)) return { error: 'Enter the time from the machine.' };
+    const set = { minutes };
+    // Optional extras: blank clears it, anything else must be a number. Only
+    // the fields this exercise shows are touched, so editing a set never
+    // drops a number it logged under another field (spec 17).
+    for (const key of cardioFields(ex)) {
+      const f = CARDIO_FIELDS[key];
+      const text = String(d[key] ?? '').trim();
+      if (!text) {
+        set[key] = null;
+        continue;
+      }
+      const n = parseAmount(text, { integer: f.integer });
+      if (n === null) return { error: `Enter the ${f.label.replace(' %', '').toLowerCase()} as a${f.integer ? ' whole' : ''} number, or leave it blank.` };
+      set[key] = n;
     }
-    return { set: { minutes, miles } };
+    return { set };
   }
   if (ex.track === 'time') {
     const secs = parseAmount(d.secs);
@@ -83,7 +92,7 @@ export function readSet(ex, d) {
 
 /** The draft values to start editing an existing set from. */
 export function draftFrom(set, ex) {
-  if (ex.track === 'cardio') return { minutes: set.minutes ? fmtMinutes(set.minutes) : '', miles: set.miles ?? '' };
+  if (ex.track === 'cardio') return { minutes: set.minutes ? fmtMinutes(set.minutes) : '', ...Object.fromEntries(cardioFields(ex).map((k) => [k, set[k] ?? ''])) };
   if (ex.track === 'time') return { secs: set.secs ?? '' };
   return { w: set.w ?? '', reps: set.reps ?? '' };
 }
@@ -101,8 +110,9 @@ export function setFields(ex, d, { onChange } = {}) {
   let node;
   if (ex.track === 'cardio') {
     node = h('div', { class: 'logform__inputs' },
-      stepper('Time (m:ss)', d.minutes, 0.25, set('minutes'), { parse: parseClock, format: fmtMinutes, inputMode: 'text' }),
-      stepper('Miles', d.miles, 0.1, set('miles'), { decimals: true }),
+      // Time gets its own row so "12:30" is never clipped beside the extras.
+      Object.assign(stepper('Time (m:ss)', d.minutes, 0.25, set('minutes'), { parse: parseClock, format: fmtMinutes, inputMode: 'text' }), { className: 'stepper stepper--wide' }),
+      cardioFields(ex).map((k) => stepper(CARDIO_FIELDS[k].label, d[k], CARDIO_FIELDS[k].step, set(k), { decimals: CARDIO_FIELDS[k].decimals })),
     );
   } else if (ex.track === 'time') {
     node = h('div', { class: 'logform__inputs' }, stepper('Seconds', d.secs, 5, set('secs')));

@@ -3,7 +3,7 @@
  * on first load and served from cache, refreshing in the background so the
  * next load picks up a new deploy. Requests to Anthropic are never cached.
  */
-const VERSION = 'gym-pal-v6';
+const VERSION = 'gym-pal-v10';
 const SHELL = [
   './',
   'index.html',
@@ -16,6 +16,7 @@ const SHELL = [
   'assets/js/data/exercises.js',
   'assets/js/data/images.js',
   'assets/js/data/plans.js',
+  'assets/js/data/programs.js',
   'assets/js/gyms.js',
   'assets/js/hr.js',
   'assets/js/metrics.js',
@@ -28,6 +29,7 @@ const SHELL = [
   'assets/js/views/custom.js',
   'assets/js/views/common.js',
   'assets/js/views/history.js',
+  'assets/js/views/calendar.js',
   'assets/js/views/machines.js',
   'assets/js/views/sets.js',
   'assets/js/views/setup.js',
@@ -90,6 +92,12 @@ const IMAGES = [
   'assets/img/ex/dead-bug-1.jpg',
   'assets/img/ex/elliptical-0.jpg',
   'assets/img/ex/elliptical-1.jpg',
+  'assets/img/ex/stairmaster-0.jpg',
+  'assets/img/ex/stairmaster-1.jpg',
+  'assets/img/ex/hip-thrust-0.jpg',
+  'assets/img/ex/hip-thrust-1.jpg',
+  'assets/img/ex/back-extension-0.jpg',
+  'assets/img/ex/back-extension-1.jpg',
   'assets/img/ex/face-pull-0.jpg',
   'assets/img/ex/face-pull-1.jpg',
   'assets/img/ex/goblet-squat-0.jpg',

@@ -12,6 +12,8 @@ import { mapsLink } from '../gyms.js';
 import { watchForSession } from '../samsung.js';
 import { bars, hbars, split, heatmap, sparkline, zoneBar, crowdHeat } from '../charts.js';
 import { empty } from './common.js';
+import { todayPlan } from './today.js';
+import { activeProgram, programSummary } from '../routines.js';
 
 let readCache = null;
 
@@ -24,7 +26,7 @@ export function renderStats(ctx) {
   }
 
   const now = Date.now();
-  const target = st.prefs.mode === '3day' ? 3 : 4;
+  const target = todayPlan(st, Date.now()).weekTarget || 4;
   const all = totals(sessions, bw);
   const cmp = comparison(all.tonnage);
   const streak = weekStreak(sessions, target, now);
@@ -452,7 +454,7 @@ function facts(st, d) {
   const wk = weekStart(Date.now());
   const recent = st.sessions.filter((s) => s.startedAt >= addDays(wk, -7));
   return {
-    plan: st.prefs.mode === '3day' ? '3-day full body' : '4-day upper/lower',
+    plan: `${activeProgram(st).name}: ${programSummary(st)}`,
     weeklyTarget: d.target,
     weekStreak: d.streak,
     thisWeekSetsPerMuscle: Object.fromEntries(Object.entries(d.thisWeek.sets).filter(([, v]) => v > 0).map(([k, v]) => [MUSCLES[k], v])),

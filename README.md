@@ -6,18 +6,44 @@ A workout tracker for any gym with machines, cables and dumbbells. It's a static
 
 | Tab | What it's for |
 | --- | --- |
-| **Today** | Shows the week at a glance and today's workout from the plan, with a suggested weight for every lift and where each machine is in your gym. Tap Start. |
-| **Workout** | Live during a session. Big +/− steppers for weight and reps (tap a logged set to fix a typo without losing its time), a rest timer that beeps and vibrates — even if you've switched to Machines or another tab — and a **Swap** button for when a machine is taken. It also has a how-to for every exercise, a plank stopwatch, treadmill time and distance, and live heart rate. |
-| **Machines** | 59 machines and exercises, each with a reference photo (start and end position) and room for your own photo of the actual machine at each gym, what it looks like, how to set it up, form cues, common mistakes and good swaps. You can save notes on where each one is and your seat or pad settings, per gym, and mark one as not at your gym. Each page also shows your history and strength trend for that exercise. |
+| **Today** | Shows the week at a glance and today's workout from the plan, with a suggested weight for every lift and where each machine is in your gym. Tap Start. Tap a day, or **Calendar ›**, for the month view. |
+| **Workout** | Live during a session. Big +/− steppers for weight and reps (tap a logged set to fix a typo without losing its time), a rest timer that beeps and vibrates — even if you've switched to Machines or another tab — and a **Swap** button for when a machine is taken. It also has a how-to for every exercise, a plank stopwatch, cardio time plus whatever the machine shows (distance and incline on a treadmill, level and distance on a bike or elliptical, level, floors and steps on a Stairmaster), and live heart rate. |
+| **Machines** | 62 machines and exercises, each with a reference photo (start and end position) and room for your own photo of the actual machine at each gym, what it looks like, how to set it up, form cues, common mistakes and good swaps. You can save notes on where each one is and your seat or pad settings, per gym, and mark one as not at your gym. Each page also shows your history and strength trend for that exercise. |
 | **Stats** | Total weight moved (with a real-world comparison), sets per muscle this week against the 10-set target, weekly volume, pushed/pulled/legs split, strength trends, personal records, machine usage, swaps, rest times, a training heatmap, mile-run pace, and Galaxy Watch heart-rate zones, calories, steps, sleep and daily low heart rate. |
 | **History** | Every workout with its sets, gym, duration and heart rate. Tap **Edit** to fix sets, exercises, notes, gym, date or duration after the fact, or **+ Log a past workout** to record one you did without the phone. Deletes can be undone from the toast. |
-| **Setup** | Bodyweight (each change is a dated weigh-in; Today asks at most weekly, Stats shows the trend, and Galaxy Watch weigh-ins can be added after an import) and age, 4-day or 3-day plan, rest-timer and background-notification toggles, gyms (add, rename, re-locate, copy notes), watch import, Bluetooth heart rate, Claude key, and backup/restore. |
+| **Setup** | Bodyweight (each change is a dated weigh-in; Today asks at most weekly, Stats shows the trend, and Galaxy Watch weigh-ins can be added after an import) and age, your program (Chest & Arms Focus, its 3-day version, Balanced, Full Body, or your own), rest-timer and background-notification toggles, gyms (add, rename, re-locate, copy notes), watch import, Bluetooth heart rate, Claude key, and backup/restore. |
 
-### The plan
+### Programs and plans
 
-The 4-day upper/lower split runs Upper A on Monday, Lower A on Tuesday, Upper B on Thursday and Lower B on Friday. There's also a 3-day full-body option. The built-in plans live in `assets/js/data/plans.js`.
+A **plan** is one workout (Upper A, Lower B, Focus C…). A **program** is a named set of plans and the week they run on. You're on one program at a time. Today, the week strip and the calendar all follow it. Pick one in **Setup → Program**: tap one to see why it's built that way, its workouts, and its weekly sets per muscle, then **Switch**.
 
-**Setup → Plans** lets you change any of them: sets, rep range (or seconds, minutes, miles), rest, notes and order. You can add or remove exercises, reset a built-in plan to its default, create new plans (empty, or a copy of another), and pick a plan or Rest for each weekday. A custom weekly schedule takes over from the 4-day/3-day switch, which then shows **Custom schedule**. **Reset to the built-in week** goes back. Under the editor, a live summary shows the estimated minutes and the weekly sets per muscle across the scheduled plans against the 10-set line, so a hand-edited plan stays sensible. Workouts already started or finished never change when a plan does.
+| Program | Week | What it's for |
+| --- | --- | --- |
+| **Chest & Arms Focus** (default) | Mon Upper A · Tue Lower A · Thu Upper B · Fri Lower B | About 15 weekly sets for chest and 12–14 for biceps and triceps. Every other muscle is still trained twice a week. Lower A has a hip thrust, back extension and a Stairmaster finisher. About 60–75 min a session. |
+| **Chest & Arms Focus · 3 days** | Mon Focus A · Wed Focus B · Fri Focus C | For busy weeks. Chest and arms every session, legs and back at maintenance volume (Bickel et al. 2011). About an hour. |
+| **Balanced Upper/Lower** | Mon Upper 1 · Tue Lower 1 · Thu Upper 2 · Fri Lower 2 | Most muscles at about 10–12 sets. The default between focus blocks. About 50–55 min. |
+| **Full Body · 3 days** | Mon/Wed/Fri, alternating Full body A and B | The simplest option for three days a week. |
+
+The reasoning: more weekly sets grow a muscle more, up to a point (Schoenfeld et al. 2017; Pelland et al. 2025), and training it twice a week beats once (Schoenfeld et al. 2016). A focus program pushes the muscles you care about now and keeps the rest at a level that holds on to what you have. Run a focus block for 8–12 weeks, then a Balanced block. The built-in programs live in `assets/js/data/programs.js` and their plans in `assets/js/data/plans.js`.
+
+**+ New program** makes your own, empty or as a copy of another one's week. You can rename or delete your own programs. Changing a weekday (in Setup → Plans or on the calendar) edits the program you're on from then on. A built-in program keeps your edited week, and **Reset its week** brings the original back. A 3-day rotation becomes a new program of your own with a fixed week. Saves from before programs keep working: a custom schedule becomes a program called "My schedule".
+
+**Fixed days or a flexible week.** Under Setup → Program, **Fixed days** gives each workout its weekday. **Flexible** keeps the same workouts, in the same order, but they aren't tied to days. Today offers the next one you haven't done this week, whatever day you go, until all of them are done. If the next one in order would hit the same main muscles hard (3+ sets) as a workout you did yesterday or earlier today, it offers the next one that doesn't, so each muscle gets about 48 hours, and says why. On the calendar, an open day has **Plan a workout here** if you want to plan ahead, and **Take it off this day** undoes it. The 3-day full-body rotation is already flexible, so it has no switch.
+
+**Muscle map.** A grid with muscles down the side and workouts or days across. Each cell is the sets that muscle gets (helping muscles count ½). The last column is the week's total in green (10+), amber (6–9) or red (under 6), and ×N is how many days it gets 2+ sets. Below it, the map lists any muscle under 6 sets or trained on only one day. You can see it in three places:
+- **Setup → Program**, for your program's usual week
+- each program's detail sheet, to compare before switching
+- the calendar's **Week of…** card, for a real week: logged days solid, planned days lighter, and a dashed **To do** column for what's left in a flexible week
+
+### Calendar
+
+**Today → Calendar ›** (or tap any day in the week strip) opens a month view. Past days show the workouts you logged (✓, in the plan's colour). Today and later show what your program has planned. Tap a day to see its workout. Past days open the logged session, and upcoming days list the exercises. Today also gets a Start button.
+
+- **Done on another day counts.** If you do Thursday's Upper B on Wednesday, Thursday shows a faded ✓ and "already done this week", the week strip shows "done Wed", and Today marks Thursday done. Each workout you log counts once, so doing Upper A on Monday doesn't also tick a second Upper A later that week.
+- **Move a workout this week only.** On an upcoming day, **Move {plan}, this week only** moves it to another day from today to Sunday. Moving it onto a day that has its own workout swaps the two. Both days get a ↔ mark, and the next week is back to normal. **Undo this week's moves** puts the week back. Days whose workout is already done can't be swapped.
+- **Every {weekday}** changes your program's week from then on, the same setting as Setup → Plans.
+
+**Setup → Plans** lists the workouts in your program and any you made, and lets you change any of them: sets, rep range (or seconds, minutes, miles), rest, notes and order. You can add or remove exercises, reset a built-in plan to its default, create new plans (empty, or a copy of another), and pick a plan or Rest for each weekday of your program. Under the editor, a live summary shows the estimated minutes and the weekly sets per muscle across the scheduled plans against the 10-set line, so a hand-edited plan stays sensible. Workouts already started or finished never change when a plan does.
 
 **Machines → + Add your own** adds an exercise that is not in the library: its name, type (stack, plate-loaded, dumbbells, bodyweight, timed hold, cardio), movement, main and helping muscles, weight step, and optional description, set-up, cues and swaps. Your own exercises work everywhere the library ones do and are tagged **yours**. Deleting one that has history only hides it, so old workouts still read correctly. When **What's this machine?** finds a machine that is not in the library, it offers to add it with the form pre-filled.
 

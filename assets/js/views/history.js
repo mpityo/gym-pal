@@ -1,7 +1,7 @@
 import { h, modal, toast, fmtDate, fmtClock } from '../util.js';
 import * as store from '../store.js';
 import { exerciseOr } from '../data/exercises.js';
-import { sessionSummary, hrSummary, maxHr, weekStart, fmtLb, fmtDuration, fmtW, fmtMinutes, fmtPace } from '../metrics.js';
+import { sessionSummary, hrSummary, maxHr, weekStart, fmtLb, fmtDuration, fmtW, cardioText } from '../metrics.js';
 import { watchForSession } from '../samsung.js';
 import { zoneBar } from '../charts.js';
 import { empty, pickGym, gymName, crowdChips, openExercisePicker } from './common.js';
@@ -58,7 +58,7 @@ function sessionRow(s, st, ctx) {
  * `placeholders` are exercise ids listed for a manual session that have no
  * sets yet: they are only shown, never stored, until a set is added.
  */
-function openSession(id, ctx, { editing = false, placeholders = [] } = {}) {
+export function openSession(id, ctx, { editing = false, placeholders = [] } = {}) {
   const body = h('div', { class: 'stack' });
   const dialog = modal('', body);
   const titleEl = dialog.querySelector('.modal__title');
@@ -363,7 +363,7 @@ export function readWhen(dateText, timeText, minutesText, now = Date.now()) {
 }
 
 function setText(s, ex) {
-  if (ex.track === 'cardio') return [s.miles ? `${s.miles} mi` : null, s.minutes ? fmtMinutes(s.minutes) : null, s.miles && s.minutes ? `${fmtPace(s.minutes / s.miles)}/mi` : null].filter(Boolean).join(' ');
+  if (ex.track === 'cardio') return cardioText(s);
   if (ex.track === 'time') return `${s.secs}s`;
   if (ex.track === 'bodyweight' || ex.load === 'none') return `${s.reps}`;
   return `${s.warmup ? 'w' : ''}${fmtW(s.w)}×${s.reps}`;

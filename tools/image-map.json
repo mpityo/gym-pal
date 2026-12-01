@@ -56,5 +56,8 @@
   "treadmill-warmup": "Walking_Treadmill",
   "mile-run": "Running_Treadmill",
   "bike": "Bicycling_Stationary",
-  "elliptical": "Elliptical_Trainer"
+  "elliptical": "Elliptical_Trainer",
+  "stairmaster": "Stairmaster",
+  "hip-thrust": "Barbell_Hip_Thrust",
+  "back-extension": "Hyperextensions_Back_Extensions"
 }

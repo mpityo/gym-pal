@@ -17,6 +17,8 @@
  *             counted), 'body' (bodyweight move, counted from Setup bodyweight)
  *   step      the usual jump in pounds when it is time to go up
  *   alts      ids of exercises that hit the same muscles the same way
+ *   cardio    cardio only: the optional numbers its display shows, from
+ *             miles | level | incline | floors | steps (default miles + level)
  */
 
 export const MUSCLES = {
@@ -698,6 +700,45 @@ export const EXERCISES = [
     cues: ['Squeeze your legs together, control back out.'],
     alts: ['goblet-squat'],
   }),
+  E({
+    id: 'hip-thrust',
+    name: 'Hip thrust',
+    pattern: 'legs',
+    load: 'plates',
+    step: 10,
+    muscles: { primary: ['glutes'], secondary: ['hamstrings'] },
+    look: 'A hip-thrust machine (a padded bench behind you and a belt or pad across your hips, often plate-loaded), or a Smith machine bar over your hips with your upper back on a flat bench.',
+    setup: [
+      'Upper back on the pad or bench, just below your shoulder blades.',
+      'Pad or bar across the crease of your hips. Use a bar pad on a Smith machine.',
+      'Feet flat, about hip width, placed so your shins are vertical at the top.',
+    ],
+    cues: [
+      'Tuck your chin and keep your ribs down; drive through your heels.',
+      'Squeeze your glutes hard at the top for a second, hips level with your knees and shoulders.',
+      'Lower until your hips are a few inches off the floor, then go again.',
+    ],
+    mistakes: ['Arching the low back to finish the rep instead of squeezing the glutes.', 'Feet too close, which turns it into a quad move.'],
+    alts: ['hip-abductor', 'db-rdl', 'leg-press'],
+  }),
+  E({
+    id: 'back-extension',
+    name: 'Back extension (45°)',
+    pattern: 'legs',
+    track: 'bodyweight',
+    load: 'body',
+    bodyShare: 0.5,
+    muscles: { primary: ['glutes', 'hamstrings'], secondary: ['upperBack'] },
+    look: 'An angled bench (the "hyperextension" or Roman chair) with a hip pad and ankle rollers. Some gyms have a seated back-extension machine with a stack instead.',
+    setup: ['Set the hip pad just below your hip bones so you can bend freely at the hips.', 'Heels under the rollers, arms crossed on your chest.'],
+    cues: [
+      'Hinge at the hips with a flat back, down until you feel your hamstrings stretch.',
+      'Come up by squeezing your glutes until your body is a straight line — not past it.',
+      'This is the plan\'s lower-back and posterior-chain work; keep it slow.',
+    ],
+    mistakes: ['Swinging up and over-arching at the top.', 'Hip pad too high, so you can only bend at the spine.'],
+    alts: ['db-rdl', 'hip-thrust'],
+  }),
 
   // ── Core ───────────────────────────────────────────────────────────────
   E({
@@ -764,6 +805,7 @@ export const EXERCISES = [
     pattern: 'cardio',
     track: 'cardio',
     load: 'none',
+    cardio: ['miles', 'incline'],
     muscles: { primary: [], secondary: [] },
     look: 'Any treadmill.',
     setup: ['Easy jog or brisk incline walk.'],
@@ -776,6 +818,7 @@ export const EXERCISES = [
     pattern: 'cardio',
     track: 'cardio',
     load: 'none',
+    cardio: ['miles', 'incline'],
     muscles: { primary: [], secondary: [] },
     look: 'Treadmill. 1 mile.',
     setup: ['Best after lifting on upper days, or on rest days.'],
@@ -788,6 +831,7 @@ export const EXERCISES = [
     pattern: 'cardio',
     track: 'cardio',
     load: 'none',
+    cardio: ['miles', 'level'],
     muscles: { primary: [], secondary: [] },
     look: 'Upright or recumbent bike.',
     setup: ['Seat height so your knee is slightly bent at the bottom of the pedal stroke.'],
@@ -800,11 +844,26 @@ export const EXERCISES = [
     pattern: 'cardio',
     track: 'cardio',
     load: 'none',
+    cardio: ['miles', 'level'],
     muscles: { primary: [], secondary: [] },
     look: 'Elliptical trainer.',
     setup: ['Low impact option.'],
     cues: ['Steady pace.'],
-    alts: ['bike', 'treadmill-warmup'],
+    alts: ['bike', 'treadmill-warmup', 'stairmaster'],
+  }),
+  E({
+    id: 'stairmaster',
+    name: 'Stairmaster',
+    pattern: 'cardio',
+    track: 'cardio',
+    load: 'none',
+    muscles: { primary: [], secondary: [] },
+    look: 'Stair climber: a short revolving staircase with handrails (StairMaster, Matrix ClimbMill and the like). Not the older two-pedal stepper.',
+    setup: ['Start on a slow level (around 4–6) and pick a pace you can hold for the whole time.', 'Log the minutes, level, and floors or steps from the display.'],
+    cardio: ['level', 'floors', 'steps'],
+    cues: ['Stand tall and rest your hands lightly on the rails — leaning on them takes the work off your legs.', 'Whole foot on each step, push through the heel.', 'A good finisher on leg days: low impact, and it works glutes and quads without much pounding.'],
+    mistakes: ['Hunching over the console and hanging off the rails.', 'Only stepping onto your toes.'],
+    alts: ['elliptical', 'bike', 'treadmill-warmup'],
   }),
 ];
 

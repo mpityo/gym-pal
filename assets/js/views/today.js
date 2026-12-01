@@ -1,56 +1,72 @@
 import { h, toast, fmtRel, download } from '../util.js';
 import * as store from '../store.js';
-import { PLAN_BY_ID, WEEK } from '../data/plans.js';
-import { getPlanFrom, allPlansFrom, weekSchedule } from '../routines.js';
+import { PLAN_BY_ID } from '../data/plans.js';
+import { getPlanFrom, allPlansFrom, weekSchedule, weekView, rotationOf, activeProgram, programPlanIds, flexWeek, pickNext } from '../routines.js';
 import { exerciseOr } from '../data/exercises.js';
 import { suggest, weekStart, dayKey, sessionSummary, muscleSets, addDays, fmtLb, fmtDuration, shouldShowBackupReminder, crowdGrid, crowdHint, plateText, estimateMinutes, shouldAskWeight, parseAmount } from '../metrics.js';
 import { targetText, pickGym, gymChip, exerciseThumb } from './common.js';
 import { stepper } from './sets.js';
 import { MUSCLES } from '../data/exercises.js';
 
-/** Which plan today is, and which plans this week are still undone. */
+/**
+ * Which plan today is, and which plans this week are still undone. Reads the
+ * active program (spec 18) through weekView, so this week's moves and
+ * workouts done on another day count the same way they show on the calendar.
+ */
 export function todayPlan(state, now = Date.now()) {
   const sessions = state.sessions;
   const week = weekStart(now);
   const sessionsThisWeek = sessions.filter((s) => s.startedAt >= week);
-  const doneThisWeek = new Set(sessionsThisWeek.map((s) => s.planId));
   const today = new Date(now).getDay();
   const doneToday = sessions.some((s) => dayKey(s.startedAt) === dayKey(now));
 
-  // A custom schedule (spec 15) takes precedence over the 4-day/3-day switch.
-  if (state.prefs.mode === '3day' && !state.schedule) {
-    const last = [...sessions].reverse().find((s) => s.planId === 'full-a' || s.planId === 'full-b');
-    const next = last?.planId === 'full-a' ? 'full-b' : 'full-a';
-    const weekTarget = 3;
-    // Repeats of a full-body plan still count, up to the weekly target; anything
+  const rot = rotationOf(state);
+  if (rot) {
+    // Alternate the rotation's plans, picking up after the last one done.
+    const last = [...sessions].reverse().find((s) => rot.plans.includes(s.planId));
+    const next = rot.plans[last ? (rot.plans.indexOf(last.planId) + 1) % rot.plans.length : 0];
+    const weekTarget = rot.days.length;
+    // Repeats of a rotation plan still count, up to the weekly target; anything
     // past that (and any Freestyle session) is "extra", shown separately.
-    const threeDayCount = sessionsThisWeek.filter((s) => PLAN_BY_ID[s.planId]?.threeDay).length;
-    const weekDone = Math.min(threeDayCount, weekTarget);
+    const weekDone = Math.min(sessionsThisWeek.filter((s) => rot.plans.includes(s.planId)).length, weekTarget);
     const extra = sessionsThisWeek.length - weekDone;
-    const isDay = [1, 3, 5].includes(today);
+    const isDay = rot.days.includes(today);
     return { planId: next, rest: !isDay, doneToday, missed: [], weekDone, weekTarget, extra, label: isDay ? 'Today' : 'Next' };
   }
 
-  const week_ = weekSchedule(state);
-  const entry = week_.find((d) => d.day === today);
-  const ordered = week_.filter((d) => d.plan);
-  const todayIdx = (today + 6) % 7; // Monday = 0
-  const missed = [...new Set(ordered.filter((d) => (d.day + 6) % 7 < todayIdx && !doneThisWeek.has(d.plan)).map((d) => d.plan))];
-  const upcoming = ordered.find((d) => (d.day + 6) % 7 > todayIdx && !doneThisWeek.has(d.plan))?.plan ?? ordered[0]?.plan ?? 'upper-a';
-  // One workout per scheduled day (4 for the built-in week).
-  const weekTarget = ordered.length;
-  // Count distinct planned workouts done this week, not every session: a
-  // Freestyle session (planId null) or a repeat of the same plan should not
-  // inflate the count or falsely mark the week complete.
-  // A plan scheduled twice a week can be counted twice.
-  const slots = new Map();
-  for (const d of ordered) slots.set(d.plan, (slots.get(d.plan) ?? 0) + 1);
-  const doneCount = new Map();
-  for (const s of sessionsThisWeek) if (slots.has(s.planId)) doneCount.set(s.planId, (doneCount.get(s.planId) ?? 0) + 1);
-  const weekDone = [...slots].reduce((a, [id, n]) => a + Math.min(n, doneCount.get(id) ?? 0), 0);
+  // Flexible week (spec 19): the program's workouts in order, any days.
+  const fw = flexWeek(state, now);
+  if (fw) {
+    const days = weekView(state, now);
+    const entry = days.find((d) => d.key === dayKey(now));
+    const weekTarget = fw.order.length;
+    const weekDone = fw.done.length;
+    const extra = sessionsThisWeek.length - weekDone;
+    const base = { missed: [], weekDone, weekTarget, extra, flex: true };
+    const entryDone = entry?.plan && (entry.sessions.some((s) => s.planId === entry.plan) || entry.doneOn);
+    if (entry?.plan && !entryDone) return { ...base, planId: entry.plan, rest: false, doneToday, label: 'Today' };
+    if (!fw.todo.length) return { ...base, planId: fw.order[0] ?? 'upper-a', rest: true, restNote: 'Rest up', doneToday, label: 'Next week' };
+    // Unpinned workouts first; pinned ones wait for their day.
+    const pick = pickNext(state, fw.unplanned.length ? fw.unplanned : fw.todo, now);
+    return { ...base, planId: pick.planId, hint: pick.hint, rest: false, doneToday, label: 'Up next' };
+  }
+
+  const days = weekView(state, now);
+  const todayIdx = days.findIndex((d) => d.key === dayKey(now));
+  const entry = days[todayIdx];
+  // A planned day is done if its plan was logged that day, or anywhere else
+  // this week (each session counts once — see weekView).
+  const isDone = (d) => d.sessions.some((s) => s.planId === d.plan) || !!d.doneOn;
+  const planned = days.map((d, i) => ({ ...d, i })).filter((d) => d.plan);
+  const missed = [...new Set(planned.filter((d) => d.i < todayIdx && !isDone(d)).map((d) => d.plan))];
+  const upcoming = planned.find((d) => d.i > todayIdx && !isDone(d))?.plan ?? planned[0]?.plan ?? weekSchedule(state).find((d) => d.plan)?.plan ?? 'upper-a';
+  // One workout per planned day (4 for the built-in week). A Freestyle
+  // session or a repeat of the same plan does not inflate the count.
+  const weekTarget = planned.length;
+  const weekDone = planned.filter(isDone).length;
   const extra = sessionsThisWeek.length - weekDone;
   if (entry?.plan) {
-    return { planId: entry.plan, rest: false, doneToday: doneToday || doneThisWeek.has(entry.plan), missed, weekDone, weekTarget, extra, label: 'Today' };
+    return { planId: entry.plan, rest: false, doneToday: doneToday || isDone(entry), missed, weekDone, weekTarget, extra, label: 'Today' };
   }
   return { planId: missed[0] ?? upcoming, rest: true, restNote: entry?.note, doneToday, missed, weekDone, weekTarget, extra, label: missed.length ? 'Catch up' : 'Next' };
 }
@@ -134,20 +150,21 @@ export function renderToday(ctx) {
   const strip = h(
     'ol',
     { class: 'week' },
-    (st.prefs.mode === '3day' && !st.schedule
-      ? WEEK.map((d) => ({ ...d, plan: [1, 3, 5].includes(d.day) ? 'full' : null }))
-      : weekSchedule(st)
-    ).map((d) => {
-      const ts = addDays(week, (d.day + 6) % 7);
-      const done = st.sessions.some((s) => dayKey(s.startedAt) === dayKey(ts));
-      const isToday = dayKey(ts) === dayKey(now);
-      const name = d.plan === 'full' ? 'Full' : d.plan ? getPlanFrom(st, d.plan)?.name ?? 'Plan' : 'Rest';
+    weekView(st, now).map((d) => {
+      const done = d.sessions.length > 0;
+      const early = !done && !!d.doneOn;
+      const isToday = d.key === dayKey(now);
+      const name = d.rotation ? 'Full' : d.plan ? getPlanFrom(st, d.plan)?.name ?? 'Plan' : done ? d.sessions[0].name : d.flex ? 'Open' : 'Rest';
+      const doneLabel = early ? `done ${new Date(d.doneOn + 'T12:00:00').toLocaleDateString(undefined, { weekday: 'short' })}` : '';
+      // Each day opens the calendar on that date (spec 17).
       return h(
         'li',
-        { class: `week__day${isToday ? ' is-today' : ''}${done ? ' is-done' : ''}${d.plan ? '' : ' is-rest'}` },
-        h('span', { class: 'week__label' }, d.label),
-        h('span', { class: 'week__mark', 'aria-label': done ? 'done' : '' }, done ? '✓' : ''),
-        h('span', { class: 'week__plan' }, name),
+        { class: `week__day${isToday ? ' is-today' : ''}${done ? ' is-done' : ''}${early ? ' is-early' : ''}${d.plan || d.rotation ? '' : ' is-rest'}${d.moved ? ' is-moved' : ''}` },
+        h('button', { class: 'week__btn', type: 'button', 'aria-label': `${d.label}: ${done ? 'done' : early ? `${name}, ${doneLabel}` : name}${d.moved ? ', moved this week' : ''}. Open in calendar`, onClick: () => ctx.go(`calendar/${d.key}`) },
+          h('span', { class: 'week__label' }, d.label),
+          h('span', { class: 'week__mark' }, done || early ? '✓' : ''),
+          h('span', { class: 'week__plan' }, early ? doneLabel : name),
+        ),
       );
     }),
   );
@@ -196,7 +213,14 @@ export function renderToday(ctx) {
         h('button', { class: 'btn btn--primary btn--block', type: 'button', onClick: () => ctx.go('workout') }, 'Resume workout'),
       ),
     chip && h('div', { class: 'row row--wrap' }, chip),
-    h('section', { class: 'card' }, h('div', { class: 'card__head' }, h('h2', { class: 'card__title' }, 'This week'), h('span', { class: 'muted mono' }, `${plan.weekDone}/${plan.weekTarget} workouts${plan.extra ? ` · +${plan.extra} extra` : ''}`)), strip),
+    h('section', { class: 'card' },
+      h('div', { class: 'card__head' },
+        h('h2', { class: 'card__title' }, 'This week'),
+        h('span', { class: 'muted mono' }, `${plan.weekDone}/${plan.weekTarget} workouts${plan.extra ? ` · +${plan.extra} extra` : ''}`),
+      ),
+      strip,
+      h('button', { class: 'linkish small', type: 'button', onClick: () => ctx.go('calendar') }, 'Calendar ›'),
+    ),
 
     !a &&
       h(
@@ -208,6 +232,8 @@ export function renderToday(ctx) {
           h('div', {}, h('p', { class: 'eyebrow' }, plan.rest ? `Rest day · ${plan.label}` : plan.doneToday ? 'Done for today · next time' : plan.label), h('h2', { class: 'plan-title' }, p.name)),
           h('span', { class: 'muted small' }, `${items.filter((i) => exerciseOr(i.ex).track !== 'cardio').length} lifts · ~${Math.round(estimateMinutes(items))} min`),
         ),
+        plan.hint && h('p', { class: 'small' }, `↻ ${plan.hint}`),
+        plan.flex && !plan.rest && h('p', { class: 'muted small' }, flexLine(st, now)),
         crowd && h('p', { class: 'muted small' }, crowd.text),
         plan.rest && plan.restNote && h('p', { class: 'muted' }, plan.weekDone >= plan.weekTarget ? `All ${plan.weekTarget} done this week. ${plan.restNote} — ${p.name} is up next.` : `${plan.restNote}. ${plan.missed.length === 1 ? `${getPlanFrom(st, plan.missed[0])?.name} got skipped this week — want to catch up?` : plan.missed.length > 1 ? `${plan.missed.length} workouts are still open this week. Catch up with the first one, or just pick up the plan on Monday.` : 'Or start the next workout early.'}`),
         preview,
@@ -222,7 +248,8 @@ export function renderToday(ctx) {
         h(
           'div',
           { class: 'choice-grid' },
-          allPlansFrom(st).filter((x) => x.id !== plan.planId && (st.schedule ? weekSchedule(st).some((d) => d.plan === x.id) || !x.builtIn : st.prefs.mode === '3day' ? x.threeDay : !x.threeDay)).map((x) => {
+          // Your program's plans first, then plans you made (spec 18).
+          [...programPlanIds(activeProgram(st)).map((id) => getPlanFrom(st, id)).filter(Boolean), ...allPlansFrom(st).filter((x) => !x.builtIn && !programPlanIds(activeProgram(st)).includes(x.id))].filter((x) => x.id !== plan.planId).map((x) => {
             const last = [...st.sessions].reverse().find((s) => s.planId === x.id);
             return h(
               'button',
@@ -296,6 +323,14 @@ export function renderToday(ctx) {
         ),
       ),
   );
+}
+
+/** "Flexible week · 2 of 4 done · still to do: Upper B, Lower B". */
+function flexLine(st, now) {
+  const fw = flexWeek(st, now);
+  if (!fw) return '';
+  const left = fw.todo.map((id) => getPlanFrom(st, id)?.name ?? id);
+  return `Flexible week · ${fw.done.length} of ${fw.order.length} done${left.length ? ` · still to do: ${left.join(', ')}` : ''}`;
 }
 
 function stat(value, label) {

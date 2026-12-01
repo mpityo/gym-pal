@@ -316,7 +316,7 @@ export function suggest(exId, target, sessions, bodyweight) {
     const s = last.sets[last.sets.length - 1];
     return {
       text: target?.miles ? `${target.miles} mile` : `${target?.minutes ?? s.minutes} min`,
-      reason: s.miles && s.minutes ? `Last time: ${s.miles} mi in ${fmtMinutes(s.minutes)} (${fmtPace(s.minutes / s.miles)}/mi).` : null,
+      reason: s.minutes ? `Last time: ${cardioText(s, ', ')}.` : null,
     };
   }
 
@@ -745,6 +745,38 @@ export function parseAmount(text, { allowZero = false, integer = false } = {}) {
   if (integer && !Number.isInteger(n)) return null;
   if (n === 0 && !allowZero) return null;
   return n;
+}
+
+// ── Cardio extras (spec 17) ──────────────────────────────────────────────
+// A cardio set always has minutes. Each cardio exercise lists the optional
+// numbers its display shows in `ex.cardio`; without one it gets miles + level.
+
+export const CARDIO_FIELDS = {
+  miles: { label: 'Miles', step: 0.1, decimals: true, unit: (n) => `${n} mi` },
+  level: { label: 'Level', step: 1, decimals: true, unit: (n) => `level ${n}` },
+  incline: { label: 'Incline %', step: 0.5, decimals: true, unit: (n) => `${n}% incline` },
+  floors: { label: 'Floors', step: 1, integer: true, unit: (n) => `${n.toLocaleString('en-US')} floors` },
+  steps: { label: 'Steps', step: 10, integer: true, unit: (n) => `${n.toLocaleString('en-US')} steps` },
+};
+
+/** The optional fields a cardio exercise logs, e.g. ['level', 'floors', 'steps']. */
+export function cardioFields(ex) {
+  const list = Array.isArray(ex?.cardio) ? ex.cardio.filter((k) => CARDIO_FIELDS[k]) : null;
+  return list?.length ? list : ['miles', 'level'];
+}
+
+/**
+ * "1.2 mi · 12:00 · 10:00/mi · 2% incline", "20:00 · level 8 · 110 floors".
+ * Shows every extra the set holds, whatever the exercise lists today.
+ */
+export function cardioText(s, sep = ' · ') {
+  const extras = Object.keys(CARDIO_FIELDS).filter((k) => k !== 'miles' && Number(s?.[k]) > 0).map((k) => CARDIO_FIELDS[k].unit(Number(s[k])));
+  return [
+    s?.miles ? `${s.miles} mi` : null,
+    s?.minutes ? fmtMinutes(s.minutes) : null,
+    s?.miles && s?.minutes ? `${fmtPace(s.minutes / s.miles)}/mi` : null,
+    ...extras,
+  ].filter(Boolean).join(sep);
 }
 
 export function fmtDuration(min) {
