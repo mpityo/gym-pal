@@ -9,7 +9,8 @@
 import { h, fmtDate, fmtRel, toast } from '../util.js';
 import * as store from '../store.js';
 import { exerciseOr } from '../data/exercises.js';
-import { monthCalendar, weekSchedule, getPlanFrom, rotationOf, moveTargets } from '../routines.js';
+import { monthCalendar, weekSchedule, getPlanFrom, rotationOf, moveTargets, flexWeek, weekColumns, muscleGrid, mondayOf, programOrder } from '../routines.js';
+import { muscleMap } from '../charts.js';
 import { dayKey, sessionSummary, fmtLb, fmtDuration, estimateMinutes } from '../metrics.js';
 import { targetText } from './common.js';
 import { openSession } from './history.js';
@@ -87,6 +88,7 @@ export function renderCalendar(ctx) {
       h('p', { class: 'muted small' }, `✓ = done (a faded ✓ means done on another day that week). ↔ = moved for that week only. Upcoming days follow ${store.currentProgram().name}, the same as Today.`),
     ),
     dayCard(st, ctx, selTs, weeks.flat().find((d) => d.key === selKey), now),
+    weekCard(st, selTs, now),
   );
 }
 
@@ -131,7 +133,9 @@ function dayCard(st, ctx, ts, day, now) {
 
     doneElsewhere && h('p', { class: 'note-ok' }, `✓ ${planned.name} is already done this week — you did it ${dayName(planned.doneOn, now)}.`),
 
-    !isPast && !doneElsewhere && planBlock(st, ctx, planned, isToday, sessions.length > 0),
+    !isPast && !doneElsewhere && (planned || !day?.flex) && planBlock(st, ctx, planned, isToday, sessions.length > 0),
+    !isPast && planned?.planId && day?.flex && h('button', { class: 'btn btn--ghost btn--small', type: 'button', onClick: () => { store.planDay(dayKey(ts), null); toast(`${planned.name} is back on the to-do list`); ctx.rerender(); } }, 'Take it off this day'),
+    !isPast && day?.flex && !planned && !sessions.length && flexPlanRow(st, ctx, ts, now),
 
     !isPast && planned?.planId && !doneElsewhere && moveRow(st, ctx, ts, planned, now),
 
@@ -142,7 +146,7 @@ function dayCard(st, ctx, ts, day, now) {
       onClick: () => { store.resetWeekMoves(ts); toast('This week is back to normal'); ctx.rerender(); },
     }, 'Undo this week\'s moves'),
 
-    !isPast && scheduleRow(st, ctx, weekday),
+    !isPast && !day?.flex && scheduleRow(st, ctx, weekday),
   );
 }
 
@@ -220,5 +224,47 @@ function scheduleRow(st, ctx, weekday) {
       store.allPlans().map((p) => h('option', { value: p.id, selected: p.id === selected }, p.name)),
     ),
     h('span', { class: 'muted small' }, rot ? `Picking a plan here turns ${program.name} into a program of your own with a fixed week.` : `Changes ${program.name} every week from now on, here and on Today.`),
+  );
+}
+
+/** Flexible week, open day: "Plan a workout here" from what is left to do. */
+function flexPlanRow(st, ctx, ts, now) {
+  const fw = flexWeek(st, ts);
+  if (!fw) return null;
+  const nameOf = (id) => getPlanFrom(st, id)?.name ?? id;
+  if (!fw.unplanned.length) {
+    return h('p', { class: 'muted' }, fw.todo.length ? 'Open day. Everything left this week is already on a day.' : `Open day. All ${fw.order.length} workouts are done this week.`);
+  }
+  return h('div', { class: 'stack' },
+    h('p', { class: 'muted' }, `Open day. Still to do this week: ${fw.unplanned.map(nameOf).join(', ')}.`),
+    h('label', { class: 'field' },
+      h('span', {}, 'Plan a workout here'),
+      h('select', {
+        class: 'input',
+        onChange: (e) => {
+          if (!e.target.value) return;
+          store.planDay(dayKey(ts), e.target.value);
+          toast(`${nameOf(e.target.value)} planned for ${DAY_NAMES[new Date(ts).getDay()]}`);
+          ctx.rerender();
+        },
+      },
+        h('option', { value: '', selected: true, disabled: true }, 'Pick a workout…'),
+        [...new Set(fw.unplanned)].map((id) => h('option', { value: id }, nameOf(id))),
+      ),
+      h('span', { class: 'muted small' }, 'Just this week. Not planning is fine too — Today offers the next one whenever you go.'),
+    ),
+  );
+}
+
+/** The week of the selected day: flexible-week progress and its muscle map. */
+function weekCard(st, ts, now) {
+  const cols = weekColumns(st, ts, now);
+  const fw = flexWeek(st, ts);
+  const mon = mondayOf(ts);
+  const nameOf = (id) => getPlanFrom(st, id)?.name ?? id;
+  return h('section', { class: 'card' },
+    h('h2', { class: 'card__title' }, `Week of ${fmtDate(mon, { month: 'short', day: 'numeric' })}`),
+    fw && h('p', { class: 'small' }, `Flexible week · ${fw.done.length} of ${fw.order.length} done${fw.todo.length ? ` · still to do: ${fw.todo.map(nameOf).join(', ')}` : ' · all done'}`),
+    muscleMap(cols, muscleGrid(cols), { note: 'Logged days are solid; planned days and "To do" are what is still ahead.' }),
   );
 }

@@ -483,3 +483,27 @@ button.crowd__cell { cursor: pointer; }
 .note-ok { color: var(--good); font-weight: 600; margin: 0; }
 .program-now .plan-title { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; }
 .program-now details summary { cursor: pointer; font-weight: 600; color: var(--brand); }
+
+/* ── Muscle map (spec 19) ─────────────────────────────────────────────── */
+.mmap { display: grid; gap: 0.4rem; }
+.mmap__grid { display: grid; gap: 2px; align-items: center; font-size: 0.72rem; }
+.mmap__corner, .mmap__head { font-size: 0.66rem; font-weight: 700; color: var(--ink-3); text-align: center; text-transform: uppercase; letter-spacing: 0.02em; white-space: nowrap; overflow: hidden; }
+.mmap__corner { text-align: left; }
+.mmap__head.is-planned, .mmap__head.is-todo { font-style: italic; }
+.mmap__muscle { font-weight: 600; color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mmap__cell { display: grid; place-items: center; min-height: 1.45rem; border-radius: 4px; background: var(--surface-2); font-weight: 700; font-variant-numeric: tabular-nums; color: var(--ink); }
+.mmap__cell.l1 { background: color-mix(in srgb, var(--brand) 18%, var(--surface-2)); }
+.mmap__cell.l2 { background: color-mix(in srgb, var(--brand) 38%, var(--surface-2)); }
+.mmap__cell.l3 { background: color-mix(in srgb, var(--brand) 62%, var(--surface-2)); color: #fff; }
+.mmap__cell.l4 { background: var(--brand); color: #fff; }
+.mmap__cell.is-planned:not(.l0) { opacity: 0.7; }
+.mmap__cell.is-todo:not(.l0) { opacity: 0.6; outline: 1px dashed var(--ink-3); outline-offset: -1px; }
+.mmap__sum { text-align: right; font-weight: 800; font-variant-numeric: tabular-nums; padding-right: 2px; }
+.mmap__sum small { font-weight: 600; color: var(--ink-3); }
+.mmap__sum.is-good { color: var(--good); }
+.mmap__sum.is-ok { color: #b45309; }
+.mmap__sum.is-low { color: #b91c1c; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .mmap__sum.is-ok { color: #fbbf24; } :root:not([data-theme="light"]) .mmap__sum.is-low { color: #f87171; } }
+:root[data-theme="dark"] .mmap__sum.is-ok { color: #fbbf24; }
+:root[data-theme="dark"] .mmap__sum.is-low { color: #f87171; }
+.mmap__legend { margin: 0; }

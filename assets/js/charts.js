@@ -151,3 +151,43 @@ export function crowdHeat(grid, { hours, score, onCell, label = (h) => String(h)
   );
   return h('div', { class: 'crowd' }, head, rows);
 }
+
+/**
+ * Muscle map (spec 19): muscles down the side, workouts or days across,
+ * sets in each cell, the week's total and how many days hit it. `rows` come
+ * from routines.muscleGrid(columns). Done columns are solid, planned ones
+ * lighter, "To do" dashed.
+ */
+export function muscleMap(columns, rows, { note } = {}) {
+  if (!columns.length) return h('p', { class: 'muted small' }, 'Nothing planned or logged yet.');
+  const head = (c, i) => (String(c.label).length <= 5 ? c.label : `#${i + 1}`);
+  const level = (n) => (n <= 0 ? 0 : n < 2 ? 1 : n < 4 ? 2 : n < 6 ? 3 : 4);
+  const fmt = (n) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
+  const style = { gridTemplateColumns: `minmax(4.6rem, 1.4fr) repeat(${columns.length}, minmax(1.5rem, 1fr)) minmax(2.6rem, auto)` };
+  const low = rows.filter((r) => r.status === 'low').map((r) => r.label);
+  const once = rows.filter((r) => r.total > 0 && r.once).map((r) => r.label);
+  return h('div', { class: 'mmap' },
+    h('div', { class: 'mmap__grid', style, role: 'table', 'aria-label': 'Sets per muscle' },
+      h('span', { class: 'mmap__corner', role: 'columnheader' }, 'Sets'),
+      columns.map((c, i) => h('span', { class: `mmap__head is-${c.kind}`, role: 'columnheader', title: c.sub || c.label }, head(c, i))),
+      h('span', { class: 'mmap__head mmap__total', role: 'columnheader' }, 'Week'),
+      rows.map((r) => [
+        h('span', { class: 'mmap__muscle', role: 'rowheader' }, r.label),
+        r.cells.map((n, i) => h('span', { class: `mmap__cell l${level(n)} is-${columns[i].kind}`, role: 'cell', 'aria-label': `${r.label}, ${columns[i].sub || columns[i].label}: ${fmt(n)} sets` }, n > 0 ? fmt(n) : '')),
+        h('span', { class: `mmap__sum is-${r.status}`, role: 'cell', 'aria-label': `${r.label}: ${fmt(r.total)} sets on ${r.days} day${r.days === 1 ? '' : 's'}` },
+          fmt(r.total),
+          r.total > 0 && h('small', {}, ` ×${r.days}`),
+        ),
+      ]),
+    ),
+    h('p', { class: 'mmap__legend muted small' },
+      columns.map((c, i) => `${head(c, i)} ${c.sub || ''}${c.kind === 'done' ? ' ✓' : ''}`.trim()).join(' · '),
+    ),
+    h('p', { class: 'muted small' },
+      'Cells are sets that day (helping muscles count ½). Week = total, ×N = days it gets 2+ sets. Green is 10+, amber 6–9, red under 6.',
+      low.length ? ` Under 6: ${low.join(', ')}.` : '',
+      once.length ? ` Only one day: ${once.join(', ')}.` : '',
+      note ? ` ${note}` : '',
+    ),
+  );
+}

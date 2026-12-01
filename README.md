@@ -28,6 +28,13 @@ The reasoning: more weekly sets grow a muscle more, up to a point (Schoenfeld et
 
 **+ New program** makes your own, empty or as a copy of another one's week. You can rename or delete your own programs. Changing a weekday (in Setup → Plans or on the calendar) edits the program you're on from then on. A built-in program keeps your edited week, and **Reset its week** brings the original back. A 3-day rotation becomes a new program of your own with a fixed week. Saves from before programs keep working: a custom schedule becomes a program called "My schedule".
 
+**Fixed days or a flexible week.** Under Setup → Program, **Fixed days** gives each workout its weekday. **Flexible** keeps the same workouts, in the same order, but they aren't tied to days. Today offers the next one you haven't done this week, whatever day you go, until all of them are done. If the next one in order would hit the same main muscles hard (3+ sets) as a workout you did yesterday or earlier today, it offers the next one that doesn't, so each muscle gets about 48 hours, and says why. On the calendar, an open day has **Plan a workout here** if you want to plan ahead, and **Take it off this day** undoes it. The 3-day full-body rotation is already flexible, so it has no switch.
+
+**Muscle map.** A grid with muscles down the side and workouts or days across. Each cell is the sets that muscle gets (helping muscles count ½). The last column is the week's total in green (10+), amber (6–9) or red (under 6), and ×N is how many days it gets 2+ sets. Below it, the map lists any muscle under 6 sets or trained on only one day. You can see it in three places:
+- **Setup → Program**, for your program's usual week
+- each program's detail sheet, to compare before switching
+- the calendar's **Week of…** card, for a real week: logged days solid, planned days lighter, and a dashed **To do** column for what's left in a flexible week
+
 ### Calendar
 
 **Today → Calendar ›** (or tap any day in the week strip) opens a month view. Past days show the workouts you logged (✓, in the plan's colour). Today and later show what your program has planned. Tap a day to see its workout. Past days open the logged session, and upcoming days list the exercises. Today also gets a Start button.

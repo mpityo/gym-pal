@@ -3,7 +3,7 @@
  * on first load and served from cache, refreshing in the background so the
  * next load picks up a new deploy. Requests to Anthropic are never cached.
  */
-const VERSION = 'gym-pal-v9';
+const VERSION = 'gym-pal-v10';
 const SHELL = [
   './',
   'index.html',

@@ -1,7 +1,7 @@
 import { h, toast, fmtRel, download } from '../util.js';
 import * as store from '../store.js';
 import { PLAN_BY_ID } from '../data/plans.js';
-import { getPlanFrom, allPlansFrom, weekSchedule, weekView, rotationOf, activeProgram, programPlanIds } from '../routines.js';
+import { getPlanFrom, allPlansFrom, weekSchedule, weekView, rotationOf, activeProgram, programPlanIds, flexWeek, pickNext } from '../routines.js';
 import { exerciseOr } from '../data/exercises.js';
 import { suggest, weekStart, dayKey, sessionSummary, muscleSets, addDays, fmtLb, fmtDuration, shouldShowBackupReminder, crowdGrid, crowdHint, plateText, estimateMinutes, shouldAskWeight, parseAmount } from '../metrics.js';
 import { targetText, pickGym, gymChip, exerciseThumb } from './common.js';
@@ -32,6 +32,23 @@ export function todayPlan(state, now = Date.now()) {
     const extra = sessionsThisWeek.length - weekDone;
     const isDay = rot.days.includes(today);
     return { planId: next, rest: !isDay, doneToday, missed: [], weekDone, weekTarget, extra, label: isDay ? 'Today' : 'Next' };
+  }
+
+  // Flexible week (spec 19): the program's workouts in order, any days.
+  const fw = flexWeek(state, now);
+  if (fw) {
+    const days = weekView(state, now);
+    const entry = days.find((d) => d.key === dayKey(now));
+    const weekTarget = fw.order.length;
+    const weekDone = fw.done.length;
+    const extra = sessionsThisWeek.length - weekDone;
+    const base = { missed: [], weekDone, weekTarget, extra, flex: true };
+    const entryDone = entry?.plan && (entry.sessions.some((s) => s.planId === entry.plan) || entry.doneOn);
+    if (entry?.plan && !entryDone) return { ...base, planId: entry.plan, rest: false, doneToday, label: 'Today' };
+    if (!fw.todo.length) return { ...base, planId: fw.order[0] ?? 'upper-a', rest: true, restNote: 'Rest up', doneToday, label: 'Next week' };
+    // Unpinned workouts first; pinned ones wait for their day.
+    const pick = pickNext(state, fw.unplanned.length ? fw.unplanned : fw.todo, now);
+    return { ...base, planId: pick.planId, hint: pick.hint, rest: false, doneToday, label: 'Up next' };
   }
 
   const days = weekView(state, now);
@@ -137,7 +154,7 @@ export function renderToday(ctx) {
       const done = d.sessions.length > 0;
       const early = !done && !!d.doneOn;
       const isToday = d.key === dayKey(now);
-      const name = d.rotation ? 'Full' : d.plan ? getPlanFrom(st, d.plan)?.name ?? 'Plan' : 'Rest';
+      const name = d.rotation ? 'Full' : d.plan ? getPlanFrom(st, d.plan)?.name ?? 'Plan' : done ? d.sessions[0].name : d.flex ? 'Open' : 'Rest';
       const doneLabel = early ? `done ${new Date(d.doneOn + 'T12:00:00').toLocaleDateString(undefined, { weekday: 'short' })}` : '';
       // Each day opens the calendar on that date (spec 17).
       return h(
@@ -215,6 +232,8 @@ export function renderToday(ctx) {
           h('div', {}, h('p', { class: 'eyebrow' }, plan.rest ? `Rest day · ${plan.label}` : plan.doneToday ? 'Done for today · next time' : plan.label), h('h2', { class: 'plan-title' }, p.name)),
           h('span', { class: 'muted small' }, `${items.filter((i) => exerciseOr(i.ex).track !== 'cardio').length} lifts · ~${Math.round(estimateMinutes(items))} min`),
         ),
+        plan.hint && h('p', { class: 'small' }, `↻ ${plan.hint}`),
+        plan.flex && !plan.rest && h('p', { class: 'muted small' }, flexLine(st, now)),
         crowd && h('p', { class: 'muted small' }, crowd.text),
         plan.rest && plan.restNote && h('p', { class: 'muted' }, plan.weekDone >= plan.weekTarget ? `All ${plan.weekTarget} done this week. ${plan.restNote} — ${p.name} is up next.` : `${plan.restNote}. ${plan.missed.length === 1 ? `${getPlanFrom(st, plan.missed[0])?.name} got skipped this week — want to catch up?` : plan.missed.length > 1 ? `${plan.missed.length} workouts are still open this week. Catch up with the first one, or just pick up the plan on Monday.` : 'Or start the next workout early.'}`),
         preview,
@@ -304,6 +323,14 @@ export function renderToday(ctx) {
         ),
       ),
   );
+}
+
+/** "Flexible week · 2 of 4 done · still to do: Upper B, Lower B". */
+function flexLine(st, now) {
+  const fw = flexWeek(st, now);
+  if (!fw) return '';
+  const left = fw.todo.map((id) => getPlanFrom(st, id)?.name ?? id);
+  return `Flexible week · ${fw.done.length} of ${fw.order.length} done${left.length ? ` · still to do: ${left.join(', ')}` : ''}`;
 }
 
 function stat(value, label) {

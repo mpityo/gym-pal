@@ -10,9 +10,9 @@
 import { h, modal, toast } from '../util.js';
 import * as store from '../store.js';
 import { allExercises, exerciseOr, MUSCLES, MUSCLE_ORDER } from '../data/exercises.js';
-import { weekSchedule, plannedMuscleSets, defaultPlanItem, isBuiltInPlan, rotationOf, programWeekPlans, programPlanIds, programSummary } from '../routines.js';
+import { weekSchedule, defaultPlanItem, isBuiltInPlan, rotationOf, programWeekPlans, programPlanIds, programSummary, programColumns, muscleGrid, programOrder } from '../routines.js';
 import { estimateMinutes } from '../metrics.js';
-import { hbars } from '../charts.js';
+import { muscleMap } from '../charts.js';
 import { openExercisePicker, targetText } from './common.js';
 
 // ── Your own exercises ───────────────────────────────────────────────────
@@ -165,14 +165,12 @@ export function openExerciseForm({ id = null, initial = {}, onSaved } = {}) {
 
 const DAY_NAMES = { 1: 'Monday', 2: 'Tuesday', 3: 'Wednesday', 4: 'Thursday', 5: 'Friday', 6: 'Saturday', 0: 'Sunday' };
 
-/** Weekly sets per muscle for a program, as the 10-set bar chart. */
-function muscleSummary(st, program, title = 'Weekly sets per muscle on this program') {
-  const sets = plannedMuscleSets(programWeekPlans(st, program));
-  const items = MUSCLE_ORDER.map((m) => ({ label: MUSCLES[m], value: Math.round(sets[m] * 10) / 10 }));
+/** The muscle map for a program's usual week (spec 19). */
+function muscleSummary(st, program, title = 'Muscle map · a usual week') {
+  const cols = programColumns(st, program);
   return h('div', { class: 'stack' },
     h('h3', { class: 'eyebrow' }, title),
-    hbars(items, { target: 10, fmt: (v) => String(v) }),
-    h('p', { class: 'muted small' }, 'If every scheduled workout is done in full. Main muscles count 1 per set, helping muscles ½. Aim for the 10-set line.'),
+    muscleMap(cols, muscleGrid(cols), { note: 'If every workout is done in full.' }),
   );
 }
 
@@ -180,6 +178,7 @@ function muscleSummary(st, program, title = 'Weekly sets per muscle on this prog
 function daysFor(st, planId) {
   const rot = rotationOf(st);
   if (rot) return rot.plans.includes(planId) ? `alternating ${rot.days.map((d) => DAY_NAMES[d].slice(0, 3)).join('/')}` : '';
+  if (store.currentProgram().flex) return programOrder(store.currentProgram()).includes(planId) ? 'flexible week' : '';
   return weekSchedule(st).filter((d) => d.plan === planId).map((d) => d.label).join(', ');
 }
 
@@ -202,7 +201,16 @@ export function programCard(st, ctx) {
       h('p', { class: 'eyebrow' }, 'You are on'),
       h('h3', { class: 'plan-title' }, cur.name, cur.edited && h('span', { class: 'tag' }, 'edited'), !cur.builtIn && h('span', { class: 'tag' }, 'yours')),
       h('p', { class: 'muted small' }, [cur.blurb, mins && `~${mins} min a session`].filter(Boolean).join(' · ')),
-      h('p', { class: 'small' }, programSummary(st, cur) || 'No workouts scheduled yet — pick plans for each day under Plans below.'),
+      h('p', { class: 'small' }, cur.flex ? `${programOrder(cur).length} workouts a week, any days, in this order: ${programOrder(cur).map((id) => store.getPlan(id)?.name ?? id).join(' → ')}` : programSummary(st, cur) || 'No workouts scheduled yet — pick plans for each day under Plans below.'),
+      !cur.rotation && !cur.legacy && h('div', { class: 'stack' },
+        h('div', { class: 'seg', role: 'group', 'aria-label': 'Which days' },
+          h('button', { class: `seg__btn${cur.flex ? '' : ' is-on'}`, type: 'button', 'aria-pressed': !cur.flex, onClick: () => { store.setProgramFlex(cur.id, false); ctx.rerender(); } }, 'Fixed days'),
+          h('button', { class: `seg__btn${cur.flex ? ' is-on' : ''}`, type: 'button', 'aria-pressed': !!cur.flex, onClick: () => { store.setProgramFlex(cur.id, true); toast('Flexible week: Today offers the next workout whatever day you go'); ctx.rerender(); } }, 'Flexible'),
+        ),
+        h('p', { class: 'muted small' }, cur.flex
+          ? 'Do the workouts on whatever days you train. Today offers the next one, and skips ahead if it would hit yesterday\'s muscles again. Pin a workout to a day on the calendar to plan ahead.'
+          : 'Each workout has its day. To shift one, move it on the calendar for that week only.'),
+      ),
       cur.why?.length > 0 && h('details', {}, h('summary', {}, 'Why this works'), h('ul', { class: 'steps' }, cur.why.map((w) => h('li', {}, w)))),
       h('div', { class: 'row row--wrap' },
         !cur.builtIn && !cur.legacy && h('button', { class: 'btn btn--ghost btn--small', type: 'button', onClick: () => openRenameProgram(cur, ctx) }, 'Rename'),
@@ -219,6 +227,7 @@ export function programCard(st, ctx) {
         }, 'Delete'),
       ),
     ),
+    muscleSummary(st, cur),
     h('h3', { class: 'eyebrow' }, 'Switch program'),
     h('div', { class: 'mlist' }, others.map((p) =>
       h('button', { class: 'srow srow--2', type: 'button', onClick: () => openProgram(p.id, ctx) },
@@ -254,7 +263,7 @@ function openProgram(id, ctx) {
         );
       }),
     ),
-    muscleSummary(st, p, 'Weekly sets per muscle'),
+    muscleSummary(st, p),
     h('button', {
       class: 'btn btn--primary btn--block',
       type: 'button',
@@ -326,15 +335,17 @@ export function plansCard(st, ctx) {
     h('button', { class: 'btn btn--ghost', type: 'button', onClick: () => openNewPlan(ctx) }, '+ New plan'),
     h('h3', { class: 'eyebrow' }, `Weekly schedule · ${cur.name}`),
     scheduleEditor(st, ctx),
-    muscleSummary(st, cur),
   );
 }
 
 function scheduleEditor(st, ctx) {
   const rot = rotationOf(st);
-  const week = weekSchedule(st);
+  const cur = store.currentProgram();
+  // A flexible week (spec 19) still lists its workouts by weekday: that is its order.
+  const week = cur.flex ? [1, 2, 3, 4, 5, 6, 0].map((day) => ({ day, plan: cur.week?.[day] ?? null })) : weekSchedule(st);
   const plans = store.allPlans();
   return h('div', { class: 'stack' },
+    cur.flex && h('p', { class: 'muted small' }, 'Flexible week: these are the workouts and their order. The days are not fixed — Today offers the next one whenever you train.'),
     rot && h('p', { class: 'muted small' }, `${store.currentProgram().name} alternates its workouts on ${rot.days.map((d) => DAY_NAMES[d]).join(', ')}. Picking a plan for a day below makes it a program of your own with a fixed week.`),
     h('div', { class: 'sched' }, week.map((d) =>
       h('label', { class: 'sched__row' },

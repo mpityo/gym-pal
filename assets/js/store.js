@@ -1024,6 +1024,39 @@ export function setScheduleDay(day, planId) {
   });
 }
 
+/**
+ * Spec 19: fixed days, or a flexible week (the same workouts, in order, on
+ * whatever days you train). The week's order is kept either way.
+ */
+export function setProgramFlex(id, flex) {
+  const p = getProgramFrom(state, id);
+  if (!p || p.rotation) return;
+  update((s) => {
+    s.customPrograms ??= {};
+    const mine = s.customPrograms[id] ?? { id, name: p.name, week: fixedWeek(p) };
+    mine.flex = !!flex;
+    // A built-in back to its defaults is not "edited".
+    const base = isBuiltInProgram(id) ? getProgramFrom({}, id) : null;
+    if (base && !mine.flex && JSON.stringify(mine.week) === JSON.stringify(base.week) && mine.name === base.name) delete s.customPrograms[id];
+    else s.customPrograms[id] = mine;
+  });
+}
+
+/**
+ * Put a workout on one date (null clears it), that week only. In a
+ * flexible week this is how you plan ahead; in a fixed week it overrides
+ * the usual plan for that date.
+ */
+export function planDay(key, planId) {
+  const ts = new Date(`${key}T12:00:00`).getTime();
+  const usual = weekView({ ...state, moves: {} }, ts).find((d) => d.key === key)?.plan ?? null;
+  update((s) => {
+    s.moves ??= {};
+    if ((planId ?? null) === usual) delete s.moves[key];
+    else s.moves[key] = planId ?? null;
+  });
+}
+
 /** Back to the built-in version of a built-in program. */
 export function resetProgram(id) {
   if (!isBuiltInProgram(id)) return;
